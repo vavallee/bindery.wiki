@@ -1,241 +1,195 @@
-● # Quickstart
+# Quickstart
 
-  This guide takes you from zero to your first grabbed book in under 10 minutes. It assumes you already have a download client (SABnzbd
-  or qBittorrent) and at least one Newznab or Torznab indexer running somewhere on your network.
+This guide takes you from zero to your first grabbed book in under 10 minutes. It assumes you already have a download client (SABnzbd or qBittorrent) and at least one Newznab or Torznab indexer running somewhere on your network.
 
-  If you're migrating from Readarr, see [Migrating from Readarr](Migrating-from-Readarr) instead.
+If you're migrating from Readarr, see [Migrating from Readarr](Migrating-from-Readarr) instead.
 
-  ---
+---
 
-  ## Step 1 — Run Bindery
+## Step 1 — Run Bindery
 
-  ### Docker (recommended)
+### Docker (recommended)
 
-  ```bash
-  docker run -d \
-    --name bindery \
-    -p 8787:8787 \
-    -v /path/to/config:/config \
-    -v /path/to/books:/books \
-    -v /path/to/downloads:/downloads \
-    ghcr.io/vavallee/bindery:latest
+```bash
+docker run -d \
+  --name bindery \
+  -p 8787:8787 \
+  -v /path/to/config:/config \
+  -v /path/to/books:/books \
+  -v /path/to/downloads:/downloads \
+  ghcr.io/vavallee/bindery:latest
+```
 
-  Replace /path/to/config, /path/to/books, and /path/to/downloads with real paths on your host. The config directory holds the database
-  and backups; the downloads path must match the folder your download client completes into.
+Replace `/path/to/config`, `/path/to/books`, and `/path/to/downloads` with real paths on your host. The config directory holds the database and backups; the downloads path must match the folder your download client completes into.
 
-  Docker Compose
+### Docker Compose
 
-  services:
-    bindery:
-      image: ghcr.io/vavallee/bindery:latest
-      container_name: bindery
-      ports:
-        - 8787:8787
-      volumes:
-        - ./config:/config
-        - /media/books:/books
-        - /media/downloads:/downloads
-      environment:
-        - BINDERY_LOG_LEVEL=info
-      restart: unless-stopped
+```yaml
+services:
+  bindery:
+    image: ghcr.io/vavallee/bindery:latest
+    container_name: bindery
+    ports:
+      - 8787:8787
+    volumes:
+      - ./config:/config
+      - /media/books:/books
+      - /media/downloads:/downloads
+    environment:
+      - BINDERY_LOG_LEVEL=info
+    restart: unless-stopped
+```
 
-  Binary (Linux / macOS / Windows)
+### Binary (Linux / macOS / Windows)
 
-  Download the archive for your platform from the https://github.com/vavallee/bindery/releases/latest, extract, and run ./bindery (or
-  bindery.exe on Windows). The database lands in a platform-appropriate location by default; the startup log line shows exactly where.
+Download the archive for your platform from the [latest release](https://github.com/vavallee/bindery/releases/latest), extract, and run `./bindery` (or `bindery.exe` on Windows). The database lands in a platform-appropriate location by default; the startup log line shows exactly where.
 
-  For full deployment details — Helm, UID/GID, path remapping, upgrades — see ../blob/main/docs/DEPLOYMENT.md.
+For full deployment details — Helm, UID/GID, path remapping, upgrades — see [docs/DEPLOYMENT.md](../blob/main/docs/DEPLOYMENT.md).
 
-  ---
-  Step 2 — First-run setup
+---
 
-  Open http://localhost:8787. The first page load redirects to /setup.
+## Step 2 — First-run setup
 
-  1. Enter a username and password (8 characters minimum).
-  2. Click Create account. Bindery creates the administrator account and signs you in immediately.
+Open **http://localhost:8787**. The first page load redirects to `/setup`.
 
-  This screen appears exactly once. Subsequent visits redirect to /login if your session has expired.
+1. Enter a **username** and **password** (8 characters minimum).
+2. Click **Create account**. Bindery creates the administrator account and signs you in immediately.
 
-  ---
-  Step 3 — Connect a download client
+This screen appears exactly once. Subsequent visits redirect to `/login` if your session has expired.
 
-  Go to Settings → Download Clients → Add.
+---
 
-  SABnzbd
+## Step 3 — Connect a download client
 
-  ┌──────────┬─────────────────────────────────────────────────┐
-  │  Field   │                      Value                      │
-  ├──────────┼─────────────────────────────────────────────────┤
-  │ Protocol │ SABnzbd                                         │
-  ├──────────┼─────────────────────────────────────────────────┤
-  │ Name     │ Anything (e.g. "SABnzbd")                       │
-  ├──────────┼─────────────────────────────────────────────────┤
-  │ Host     │ IP or hostname of your SABnzbd instance         │
-  ├──────────┼─────────────────────────────────────────────────┤
-  │ Port     │ 8080 (SABnzbd default)                          │
-  ├──────────┼─────────────────────────────────────────────────┤
-  │ API Key  │ SABnzbd → Config → General → Security → API Key │
-  └──────────┴─────────────────────────────────────────────────┘
+Go to **Settings → Download Clients → Add**.
 
-  Click Test — you should see the SABnzbd version in the response. Click Save.
+### SABnzbd
 
-  qBittorrent
+| Field | Value |
+|-------|-------|
+| Protocol | SABnzbd |
+| Name | Anything (e.g. "SABnzbd") |
+| Host | IP or hostname of your SABnzbd instance |
+| Port | `8080` (SABnzbd default) |
+| API Key | SABnzbd → Config → General → Security → API Key |
 
-  ┌─────────────────────┬────────────────────────────────────┐
-  │        Field        │               Value                │
-  ├─────────────────────┼────────────────────────────────────┤
-  │ Protocol            │ qBittorrent                        │
-  ├─────────────────────┼────────────────────────────────────┤
-  │ Name                │ Anything                           │
-  ├─────────────────────┼────────────────────────────────────┤
-  │ Host                │ IP or hostname                     │
-  ├─────────────────────┼────────────────────────────────────┤
-  │ Port                │ 8080 (qBittorrent WebUI default)   │
-  ├─────────────────────┼────────────────────────────────────┤
-  │ Username / Password │ Your qBittorrent WebUI credentials │
-  └─────────────────────┴────────────────────────────────────┘
+Click **Test** — you should see the SABnzbd version in the response. Click **Save**.
 
-  Click Test, then Save.
+### qBittorrent
 
-  You can add both clients if you use a mixed Usenet + torrent setup. Bindery routes Newznab results to SABnzbd and Torznab results to
-  qBittorrent automatically.
+| Field | Value |
+|-------|-------|
+| Protocol | qBittorrent |
+| Name | Anything |
+| Host | IP or hostname |
+| Port | `8080` (qBittorrent WebUI default) |
+| Username / Password | Your qBittorrent WebUI credentials |
 
-  ---
-  Step 4 — Add an indexer
+Click **Test**, then **Save**.
 
-  Go to Settings → Indexers → Add.
+You can add both clients if you use a mixed Usenet + torrent setup. Bindery routes Newznab results to SABnzbd and Torznab results to qBittorrent automatically.
 
-  Newznab (Usenet — NZBGeek, NZBFinder, DrunkenSlug, NZBPlanet, etc.)
+---
 
-  ┌────────────┬───────────────────────────────────────────────────────────┐
-  │   Field    │                           Value                           │
-  ├────────────┼───────────────────────────────────────────────────────────┤
-  │ Protocol   │ Newznab                                                   │
-  ├────────────┼───────────────────────────────────────────────────────────┤
-  │ Name       │ Your indexer name                                         │
-  ├────────────┼───────────────────────────────────────────────────────────┤
-  │ URL        │ Indexer base URL, e.g. https://api.nzbgeek.info           │
-  ├────────────┼───────────────────────────────────────────────────────────┤
-  │ API Key    │ From your indexer account page                            │
-  ├────────────┼───────────────────────────────────────────────────────────┤
-  │ Categories │ 7020 (default — ebooks). Add 3030 if you want audiobooks. │
-  └────────────┴───────────────────────────────────────────────────────────┘
+## Step 4 — Add an indexer
 
-  Click Test, then Save.
+Go to **Settings → Indexers → Add**.
 
-  Torznab (via Prowlarr or Jackett)
+### Newznab (Usenet — NZBGeek, NZBFinder, DrunkenSlug, NZBPlanet, etc.)
 
-  ┌────────────┬───────────────────────────────────────────┐
-  │   Field    │                   Value                   │
-  ├────────────┼───────────────────────────────────────────┤
-  │ Protocol   │ Torznab                                   │
-  ├────────────┼───────────────────────────────────────────┤
-  │ URL        │ Torznab feed URL from Prowlarr or Jackett │
-  ├────────────┼───────────────────────────────────────────┤
-  │ API Key    │ From Prowlarr or Jackett                  │
-  ├────────────┼───────────────────────────────────────────┤
-  │ Categories │ 7020 for ebooks, 3030 for audiobooks      │
-  └────────────┴───────────────────────────────────────────┘
+| Field | Value |
+|-------|-------|
+| Protocol | Newznab |
+| Name | Your indexer name |
+| URL | Indexer base URL, e.g. `https://api.nzbgeek.info` |
+| API Key | From your indexer account page |
+| Categories | `7020` (default — ebooks). Add `3030` if you want audiobooks. |
 
-  You can add as many indexers as you like. Searches run against all of them in parallel and results are deduplicated before ranking.
+Click **Test**, then **Save**.
 
-  ▎ Non-standard category IDs: Some indexers (e.g. SceneNZBs) use additional category IDs like 7120 for German books or 3130 for German
-  ▎ audio. Add them to the Categories field comma-separated. Bindery routes 7xxx IDs to ebook searches and 3xxx IDs to audiobook
-  ▎ searches.
+### Torznab (via Prowlarr or Jackett)
 
-  ---
-  Step 5 — Add your first author
+| Field | Value |
+|-------|-------|
+| Protocol | Torznab |
+| URL | Torznab feed URL from Prowlarr or Jackett |
+| API Key | From Prowlarr or Jackett |
+| Categories | `7020` for ebooks, `3030` for audiobooks |
 
-  Click Authors in the navigation, then Add Author.
+You can add as many indexers as you like. Searches run against all of them in parallel and results are deduplicated before ranking.
 
-  As you type a name, Bindery queries OpenLibrary in real time and shows matching results below the input. Select the correct author.
+> **Non-standard category IDs:** Some indexers (e.g. SceneNZBs) use additional category IDs like `7120` for German books or `3130` for German audio. Add them to the Categories field comma-separated. Bindery routes 7xxx IDs to ebook searches and 3xxx IDs to audiobook searches.
 
-  Options at add time:
+---
 
-  ┌──────────────────┬─────────┬───────────────────────────────────────────────────────────────────────────────────────────┐
-  │      Option      │ Default │                                       What it does                                        │
-  ├──────────────────┼─────────┼───────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Monitor          │ On      │ Track all this author's works; newly-released books automatically become wanted           │
-  ├──────────────────┼─────────┼───────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Search on add    │ On      │ Fire an immediate indexer search for wanted books. Uncheck when bulk-adding many authors. │
-  ├──────────────────┼─────────┼───────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Quality profile  │ Default │ Format preference order (EPUB / MOBI / AZW3 / PDF) and cutoff rules                       │
-  ├──────────────────┼─────────┼───────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Metadata profile │ Default │ Language filter, popularity threshold, ISBN presence requirement                          │
-  └──────────────────┴─────────┴───────────────────────────────────────────────────────────────────────────────────────────┘
+## Step 5 — Add your first author
 
-  Click Add Author. Bindery fetches all their works from OpenLibrary in the background — typically 2–5 seconds. The author card shows a
-  book count once the fetch completes.
+Click **Authors** in the navigation, then **Add Author**.
 
-  ---
-  Step 6 — Check the Wanted list
+As you type a name, Bindery queries OpenLibrary in real time and shows matching results below the input. Select the correct author.
 
-  Click Wanted in the navigation. Books that are monitored and have no file yet appear here.
+**Options at add time:**
 
-  When you added the author with Search on add enabled, Bindery immediately fired searches for any wanted books. If any results scored
-  above your quality profile's cutoff and no delay profile is holding them, they'll already be in the queue.
+| Option | Default | What it does |
+|--------|---------|--------------|
+| Monitor | On | Track all this author's works; newly-released books automatically become wanted |
+| Search on add | On | Fire an immediate indexer search for wanted books. Uncheck when bulk-adding many authors. |
+| Quality profile | Default | Format preference order (EPUB / MOBI / AZW3 / PDF) and cutoff rules |
+| Metadata profile | Default | Language filter, popularity threshold, ISBN presence requirement |
 
-  Manual search: Click the search icon on any row to open the interactive search for that book. Results are ranked by format quality,
-  release tags (RETAIL / UNABRIDGED), year match, grab count, and size. Click Grab on the result you want. The button shows a spinner
-  while the request is in flight and a ✓ on success.
+Click **Add Author**. Bindery fetches all their works from OpenLibrary in the background — typically 2–5 seconds. The author card shows a book count once the fetch completes.
 
-  ---
-  Step 7 — Watch it land
+---
 
-  Click Queue to see active downloads. Bindery overlays real-time SABnzbd or qBittorrent status — percentage complete, speed, remaining
-  time.
+## Step 6 — Check the Wanted list
 
-  When the download client marks the item complete, Bindery:
-  1. Matches the download to the book by NZO/torrent ID.
-  2. Moves (or copy+verifies+deletes across filesystems) the file to /books/ using your naming template.
-  3. Marks the book as Imported and records the event in History.
+Click **Wanted** in the navigation. Books that are monitored and have no file yet appear here.
 
-  If anything goes wrong, the failure surfaces in History with the error detail inline.
+When you added the author with **Search on add** enabled, Bindery immediately fired searches for any wanted books. If any results scored above your quality profile's cutoff and no delay profile is holding them, they'll already be in the queue.
 
-  ---
-  What next
+**Manual search:** Click the search icon on any row to open the interactive search for that book. Results are ranked by format quality, release tags (RETAIL / UNABRIDGED), year match, grab count, and size. Click **Grab** on the result you want. The button shows a spinner while the request is in flight and a ✓ on success.
 
-  ┌────────────────────────────────────────────────────────────────────┬────────────────────────┐
-  │                               Topic                                │         Guide          │
-  ├────────────────────────────────────────────────────────────────────┼────────────────────────┤
-  │ Set up format preferences and cutoffs                              │ Quality-profiles       │
-  ├────────────────────────────────────────────────────────────────────┼────────────────────────┤
-  │ Hold off grabbing for N hours to let better releases appear        │ Delay-profiles         │
-  ├────────────────────────────────────────────────────────────────────┼────────────────────────┤
-  │ Score custom release tags (freeleech, RETAIL, etc.)                │ Custom-formats         │
-  ├────────────────────────────────────────────────────────────────────┼────────────────────────┤
-  │ Send grab/import events to ntfy, Slack, Discord, or Home Assistant │ Notifications          │
-  ├────────────────────────────────────────────────────────────────────┼────────────────────────┤
-  │ Put Bindery behind a reverse proxy with optional SSO               │ Reverse-proxy-and-SSO  │
-  ├────────────────────────────────────────────────────────────────────┼────────────────────────┤
-  │ Import your Readarr library                                        │ Migrating-from-Readarr │
-  ├────────────────────────────────────────────────────────────────────┼────────────────────────┤
-  │ OPDS: browse your library from KOReader / Moon+ Reader             │ OPDS                   │
-  ├────────────────────────────────────────────────────────────────────┼────────────────────────┤
-  │ Calibre integration (post-import sync, drop folder)                │ Calibre-integration    │
-  ├────────────────────────────────────────────────────────────────────┼────────────────────────┤
-  │ Permission denied, path remap, import failures                     │ Troubleshooting        │
-  └────────────────────────────────────────────────────────────────────┴────────────────────────┘
+---
 
-  ---
-  Common first-run issues
+## Step 7 — Watch it land
 
-  Nothing appears on the Wanted page after adding an author.
-  The author's books may all be filtered out by the metadata profile — typically the default language filter (English) removes books
-  whose OpenLibrary language field is empty or set to a different language. Open the author's detail page and check whether books show as
-   "filtered." Adjust the metadata profile in Settings → Profiles → Metadata or pick a less strict profile when adding the author.
+Click **Queue** to see active downloads. Bindery overlays real-time SABnzbd or qBittorrent status — percentage complete, speed, remaining time.
 
-  Test button fails on the download client.
-  Check that the port and host are reachable from the Bindery container. If both containers are on the same Docker network you can use
-  the container name as the host; otherwise use the host machine's IP. For SABnzbd, make sure the API key is copied from the Security
-  section, not the NZB key.
+When the download client marks the item complete, Bindery:
+1. Matches the download to the book by NZO/torrent ID.
+2. Moves (or copy+verifies+deletes across filesystems) the file to `/books/` using your naming template.
+3. Marks the book as **Imported** and records the event in **History**.
 
-  Books grab but never import.
-  The most common cause is a path mismatch between what the download client reports and what Bindery can see. If they're in separate
-  containers mounted at different paths, set BINDERY_DOWNLOAD_PATH_REMAP. See Troubleshooting for the full diagnostic flow.
+If anything goes wrong, the failure surfaces in **History** with the error detail inline.
 
-  Grab button does nothing on the Wanted page.
-  No indexer returned a result that passed the quality-profile cutoff. Open the interactive search (search icon on the book row) to see
-  raw results and their scores. If results appear there but aren't auto-grabbed, the cutoff is filtering them — lower the cutoff in
-  Settings → Profiles → Quality or grab manually.
-  ```
+---
+
+## What next
+
+| Topic | Guide |
+|-------|-------|
+| Set up format preferences and cutoffs | [Quality profiles](Quality-profiles) |
+| Hold off grabbing for N hours to let better releases appear | [Delay profiles](Delay-profiles) |
+| Score custom release tags (freeleech, RETAIL, etc.) | [Custom formats](Custom-formats) |
+| Send grab/import events to ntfy, Slack, Discord, or Home Assistant | [Notifications](Notifications) |
+| Put Bindery behind a reverse proxy with optional SSO | [Reverse proxy & SSO](Reverse-proxy-and-SSO) |
+| Import your Readarr library | [Migrating from Readarr](Migrating-from-Readarr) |
+| OPDS: browse your library from KOReader / Moon+ Reader | [OPDS](OPDS) |
+| Calibre integration (post-import sync, drop folder) | [Calibre integration](Calibre-integration) |
+| Permission denied, path remap, import failures | [Troubleshooting](Troubleshooting) |
+
+---
+
+## Common first-run issues
+
+**Nothing appears on the Wanted page after adding an author.**
+The author's books may all be filtered out by the metadata profile — typically the default language filter (English) removes books whose OpenLibrary language field is empty or set to a different language. Open the author's detail page and check whether books show as "filtered." Adjust the metadata profile in **Settings → Profiles → Metadata** or pick a less strict profile when adding the author.
+
+**Test button fails on the download client.**
+Check that the port and host are reachable from the Bindery container. If both containers are on the same Docker network you can use the container name as the host; otherwise use the host machine's IP. For SABnzbd, make sure the API key is copied from the Security section, not the NZB key.
+
+**Books grab but never import.**
+The most common cause is a path mismatch between what the download client reports and what Bindery can see. If they're in separate containers mounted at different paths, set `BINDERY_DOWNLOAD_PATH_REMAP`. See [Troubleshooting](Troubleshooting) for the full diagnostic flow.
+
+**Grab button does nothing on the Wanted page.**
+No indexer returned a result that passed the quality-profile cutoff. Open the interactive search (search icon on the book row) to see raw results and their scores. If results appear there but aren't auto-grabbed, the cutoff is filtering them — lower the cutoff in **Settings → Profiles → Quality** or grab manually.
