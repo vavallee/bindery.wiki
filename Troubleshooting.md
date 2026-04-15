@@ -4,6 +4,22 @@ Common problems and how to fix them.
 
 ---
 
+## Diagnosing problems with the log viewer
+
+Before diving into specific sections below, check **Settings → Logs** for recent errors. The log viewer shows the last 200 entries from the in-process buffer (capacity: 1 000 entries) with colour-coded severity and auto-refresh.
+
+If you need more detail:
+
+1. Open **Settings → Logs**.
+2. Change the **Level** selector to **DEBUG**. This takes effect immediately — no restart required. DEBUG output includes every indexer query, metadata fetch, file-move decision, and scheduler tick.
+3. Reproduce the problem. The new entries appear within 5 seconds (auto-refresh) or immediately after clicking **Refresh**.
+4. Use the **WARN** / **ERROR** filters to isolate the failure.
+5. Set Level back to **INFO** when done to avoid buffer overflow from high-volume DEBUG output.
+
+If the log buffer doesn't contain enough history (entries were evicted before you looked), restart Bindery with `BINDERY_LOG_LEVEL=debug` in the environment to also write DEBUG output to the container's stdout from the beginning.
+
+---
+
 ## Covers
 
 ### Book covers are missing
