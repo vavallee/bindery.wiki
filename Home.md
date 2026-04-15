@@ -18,6 +18,7 @@ For installation and configuration reference, see [docs/DEPLOYMENT.md](https://g
 | | |
 |---|---|
 | **[Indexer and downloader recipes](Indexer-and-downloader-recipes)** | NZBGeek, DrunkenSlug, Prowlarr, Jackett, SABnzbd, qBittorrent — connection tips and category IDs |
+| **[Prowlarr](Prowlarr)** | Wire Prowlarr-managed indexers into Bindery via Newznab / Torznab — no dedicated Prowlarr type needed |
 | **[Reverse proxy and SSO](Reverse-proxy-and-SSO)** | Traefik, Caddy, Nginx — with optional Authelia / Authentik authentication |
 | **[Calibre integration](Calibre-integration)** | Post-import sync via `calibredb`, drop-folder mode, and library import |
 | **[OPDS](OPDS)** | Browse and download your library from KOReader, Moon+ Reader, or any OPDS app |
