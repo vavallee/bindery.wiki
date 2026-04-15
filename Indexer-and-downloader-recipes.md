@@ -1,0 +1,132 @@
+# Indexer and downloader recipes
+
+Bindery speaks the Newznab + Torznab APIs for search, and the SABnzbd + qBittorrent APIs for downloads. It does not implement direct clients for specific indexer sites — everything goes through the standard protocols, so anything that exposes a Newznab or Torznab endpoint will work.
+
+## Indexers
+
+### What Bindery needs
+
+| Field           | Where to find it                                                             |
+|-----------------|------------------------------------------------------------------------------|
+| **URL**         | The base URL of the Newznab/Torznab instance (usually `https://<host>/api`)  |
+| **API Key**     | Your per-user API key from the indexer's "My Profile" page                   |
+| **Categories**  | Numeric category IDs — typically **7020** (ebook) and **3030** (audiobook)   |
+| **Type**        | `newznab` for Usenet, `torznab` for torrents                                 |
+
+### NZBGeek (Newznab)
+
+- **URL**: `https://api.nzbgeek.info`
+- **API Key**: `https://nzbgeek.info/my-account/` → API key
+- **Categories**: `7020` (ebook)
+- NZBGeek doesn't host audiobooks — skip `3030`.
+
+### DrunkenSlug (Newznab)
+
+- **URL**: `https://api.drunkenslug.com`
+- **API Key**: user profile page → API key
+- **Categories**: `7020` (ebook), `3030` (audiobook if enabled on your account)
+
+### NZB.su (Newznab)
+
+- **URL**: `https://api.nzb.su`
+- **API Key**: profile → API
+- **Categories**: `7020`, `3030`
+
+### Generic pattern for any Newznab indexer
+
+Every Newznab site exposes a capability document at `${URL}/api?t=caps&apikey=${KEY}`. If that returns XML with categories 7020 and/or 3030, Bindery can use it.
+
+### Prowlarr
+
+Bindery does **not** have a dedicated Prowlarr integration — Prowlarr publishes each indexer as a standalone Newznab/Torznab endpoint, so you wire them into Bindery as Newznab / Torznab indexers.
+
+See [Prowlarr](Prowlarr) for the full walkthrough, including the per-indexer URLs that Prowlarr generates and the API-key format.
+
+### Jackett (torrent indexers)
+
+Jackett works identically to Prowlarr — every indexer gets a Torznab URL:
+
+- **URL**: `http://jackett:9117/api/v2.0/indexers/<tracker-id>/results/torznab/`
+- **API Key**: Jackett's global key (top-right of the Jackett UI)
+- **Type**: `torznab`
+- **Categories**: `7020` (ebook), `3030` (audiobook)
+
+One Bindery indexer per Jackett-managed tracker. This gets repetitive fast; most users switch to Prowlarr for the "one config, all indexers" workflow.
+
+## Download clients
+
+Bindery supports SABnzbd for Usenet and qBittorrent for torrents. Both clients run alongside Bindery in the typical homelab stack.
+
+### SABnzbd
+
+**Settings → Download clients → Add → SABnzbd**:
+
+| Field       | Value                                                                             |
+|-------------|-----------------------------------------------------------------------------------|
+| Host        | `sabnzbd`  (docker service name) or `http://192.168.1.x:8080`                     |
+| Port        | `8080`                                                                            |
+| API Key     | SABnzbd → Config → General → API Key                                              |
+| Category    | `books` (create it in SABnzbd → Config → Categories and point it at the Bindery download dir) |
+| Use SSL     | Off unless you've explicitly put SABnzbd behind TLS                               |
+
+**Important**: the SABnzbd `books` category's `Folder/Path` must be readable **and writable** by Bindery, and must match the "Downloads" path Bindery sees. The typical docker-compose pattern:
+
+```yaml
+volumes:
+  - ./downloads:/downloads   # mounted in both bindery and sabnzbd
+```
+
+Then set the SABnzbd `books` category folder to `/downloads/books` and the Bindery root folder to `/downloads/books` (or wherever you want the renamed files to land).
+
+### qBittorrent
+
+**Settings → Download clients → Add → qBittorrent**:
+
+| Field       | Value                                                                             |
+|-------------|-----------------------------------------------------------------------------------|
+| Host        | `qbittorrent`  (docker service name) or `http://192.168.1.x:8090`                 |
+| Port        | `8090` (qBit's WebUI port — **not** the BitTorrent listener)                      |
+| Username    | qBit WebUI user                                                                   |
+| Password    | qBit WebUI password                                                               |
+| Category    | `books` (qBit → Options → Downloads → "Automatically add…" auto-creates)          |
+
+qBittorrent's category tags are how Bindery distinguishes its downloads from Radarr / Sonarr torrents sharing the same client. Make sure the category name matches exactly on both sides.
+
+### Pattern for path remapping
+
+Bindery, SABnzbd, and qBittorrent frequently run in separate containers with different mount paths. The typical problem: SABnzbd reports the download at `/data/complete/books/Dune/` but Bindery sees the same file at `/downloads/books/Dune/`.
+
+Bindery handles this with the **Remote Path Mappings** field on each download client:
+
+| Field              | Example                                                      |
+|--------------------|--------------------------------------------------------------|
+| Remote Path        | `/data/complete`  (what the download client reports)         |
+| Local Path         | `/downloads`      (what Bindery sees on its own filesystem)  |
+
+Add one mapping per differing prefix. The same pattern you're used to from Sonarr/Radarr.
+
+## SSRF guardrails
+
+Indexer and download-client URLs are validated with the **LAN policy** (`internal/httpsec.PolicyLAN`) — RFC1918 is allowed by default, because homelab is the default deployment shape. Loopback, link-local, and cloud-metadata endpoints are still blocked.
+
+If you need to reach loopback (e.g. SABnzbd bound to `127.0.0.1` on the same host as Bindery), run both on the same host's network namespace (`network_mode: host` in Docker, or `hostNetwork: true` in Kubernetes) so that Bindery's "local" and SABnzbd's "local" are the same interface.
+
+See [Security](Security) for the full SSRF policy matrix.
+
+## Diagnosing indexer health
+
+**Settings → Indexers → Test** on each indexer row hits the Newznab `caps` endpoint and reports capabilities. Typical failures and fixes:
+
+| Symptom                                | Likely cause                                                 | Fix                                                           |
+|----------------------------------------|--------------------------------------------------------------|---------------------------------------------------------------|
+| `401 Unauthorized` on test             | API key wrong or disabled                                    | Regenerate on the indexer site, paste into Bindery            |
+| `404` on test                          | URL has trailing `/api/` doubled, or path is wrong           | Drop the trailing `/api`; Bindery appends it                  |
+| `category not supported`               | Indexer doesn't publish `7020`/`3030`                        | Check the `caps` XML; remove the unsupported category         |
+| `url not allowed: points to metadata endpoint` | You pasted `169.254.169.254` or `metadata.google.internal` by accident | Use the real indexer URL                                      |
+| `connection refused`                   | Indexer container isn't up, or the docker network is wrong   | `docker compose ps`; check `docker network inspect`           |
+
+## See also
+
+- [Prowlarr](Prowlarr) — Prowlarr-specific wiring.
+- [Troubleshooting](Troubleshooting) — permission and path-remapping failures at import time.
+- [Security](Security) — SSRF policy matrix.
