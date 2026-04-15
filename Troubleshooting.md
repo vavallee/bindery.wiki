@@ -104,8 +104,21 @@ The **Add Author** search goes directly to OpenLibrary. If OpenLibrary is experi
 
 ### Locked out / forgot password
 
-Bindery stores a bcrypt hash of the password. There is no reset-by-email flow.
+Bindery stores passwords as argon2id PHC strings (OWASP 2024 parameters). There is no reset-by-email flow, and no "master password" or backdoor — an unrecoverable hash means the user row must be re-created.
 
-Recovery options:
-1. If you have shell access: `sqlite3 /data/bindery.db "UPDATE users SET password_hash = '' WHERE username = 'admin';"` — this clears the hash, which allows login with any password on the next attempt (Bindery treats an empty hash as unset and prompts for setup).
-2. If running in Docker: `docker exec -it <container> sqlite3 /data/bindery.db "DELETE FROM users;"` — wipes all users; the next page load shows the setup wizard.
+Recovery: delete the users row and let the setup wizard re-run on the next page load.
+
+- Bare metal / shell access:
+  ```
+  sqlite3 /config/bindery.db "DELETE FROM users;"
+  ```
+- Docker:
+  ```
+  docker exec -it <container> sqlite3 /config/bindery.db "DELETE FROM users;"
+  ```
+- Kubernetes:
+  ```
+  kubectl exec -it deploy/bindery -- sqlite3 /config/bindery.db "DELETE FROM users;"
+  ```
+
+Reload the UI — Bindery detects zero users and shows the initial setup wizard so you can set a new username + password. API keys and stored settings are untouched.
