@@ -45,4 +45,4 @@ If _Upgrades allowed_ is checked on a profile, Bindery will replace an already-i
 
 ## Limitations
 
-Quality profiles are currently **read-only** in the UI. The three defaults cover most setups. Custom profiles (adding new entries or editing allowed/blocked items per format) are on the [roadmap](https://github.com/vavallee/bindery/blob/main/ROADMAP.md).
+Quality profiles are currently **read-only** in the UI. The three defaults cover most setups. Custom profiles (adding new entries or editing allowed/blocked items per format) are on the [roadmap](https://github.com/vavallee/bindery/blob/main/docs/ROADMAP.md).

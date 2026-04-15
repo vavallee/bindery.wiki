@@ -47,7 +47,7 @@ For the disclosure policy and how to report a vulnerability, see
 
 - **Session cookie** — HMAC-signed with a per-install secret (32 random bytes stored in the `settings` table on first boot).
 - **API key** — 32 random bytes, hex-encoded. Bootstrapped on first boot or seeded from `BINDERY_API_KEY`. Rotatable in the UI.
-- **Bcrypt passwords** — user passwords stored only as bcrypt hashes.
+- **Argon2id passwords** — user passwords hashed with argon2id using OWASP 2024 parameters (64 MiB memory, 1 iteration, 4 lanes). PHC-formatted strings — nothing reversible is stored.
 - **Login rate limit** — 5 failed attempts per IP per 15 minutes, matching Sonarr's posture.
 
 ### Cookie `Secure` auto-detect
