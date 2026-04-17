@@ -1,6 +1,6 @@
 # Calibre integration
 
-Bindery does not replace Calibre — it feeds it. After Bindery renames and moves a downloaded file into your root folder, it can optionally tell Calibre to add the new book to its library so that Calibre-content-server, calibre-web, or a reader app pulling from Calibre's DB sees it immediately.
+Bindery does not replace Calibre — it feeds it. After Bindery renames and moves a downloaded file into your root folder, it can optionally tell Calibre to add the new book to its library so that Calibre Content Server, Calibre-Web, or a reader app pulling from Calibre's DB sees it immediately.
 
 There are three modes, set per-install under **Settings → Calibre**:
 
@@ -8,7 +8,9 @@ There are three modes, set per-install under **Settings → Calibre**:
 |---------------|---------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
 | `off`         | Nothing — the book sits in the Bindery root folder only.                                    | You don't use Calibre. (Default for new installs.)                              |
 | `calibredb`   | Shells out to `calibredb add --with-library <path>` on the imported file.                   | `calibredb` is on the Bindery container's `PATH` and the library dir is writable. |
-| `drop_folder` | Copies the file into a Calibre-watched folder, then polls `metadata.db` for the new book id.| Calibre runs in a **separate** container / host; Bindery can't exec `calibredb`. |
+| `plugin`      | POSTs the book path to the [Bindery Bridge plugin](https://github.com/vavallee/bindery-plugins) running inside a Calibre container. | Calibre runs in a **separate pod/container** with no shared binary. |
+
+---
 
 ## `calibredb` mode
 
@@ -26,43 +28,127 @@ There are three modes, set per-install under **Settings → Calibre**:
 
 ### Failure behaviour
 
-If `calibredb add` returns non-zero, Bindery logs the failure and **does not** back out the rename. The book is in the Bindery root folder; you can re-run the add manually. This is deliberate — a Calibre glitch should not orphan the download.
+If `calibredb add` returns non-zero, Bindery logs the failure and **does not** back out the rename. The book is in the Bindery root folder; you can re-run the add manually.
 
-## Drop-folder mode
+---
 
-### How it works
+## Plugin mode (cross-container / Kubernetes)
 
-1. Bindery copies (not moves — the original stays in its root folder) the imported file into `calibre.drop_folder`.
-2. Calibre's "Add books from folder" job (configured in Calibre itself) picks it up and imports it into the library.
-3. Bindery polls `metadata.db` for up to `calibre.drop_folder_timeout` seconds waiting for the new book id.
-4. On success, Bindery records the Calibre book id on the book row.
-5. On timeout, Bindery logs a warning and leaves the book without a Calibre id — you can re-link by triggering another import.
+The `plugin` mode is the recommended approach for Kubernetes deployments where Bindery and Calibre run in separate pods with no shared binary or sidecar.
 
-### Settings
+```
+┌────────────────┐   POST /v1/books   ┌──────────────────────────────┐
+│    Bindery     │ ─────────────────► │  Calibre + Bindery Bridge    │
+│  (Go process)  │                    │  plugin (HTTP on :8099)       │
+└────────────────┘                    └──────────────────────────────┘
+        │                                        │
+        │  shared NFS / PVC                      │ db.new_api.add_books()
+        ▼                                        ▼
+   /media/BOOKS/                         Calibre metadata.db
+```
 
-| Setting                          | Meaning                                                                 |
-|----------------------------------|-------------------------------------------------------------------------|
-| `calibre.mode`                   | `drop_folder`                                                           |
-| `calibre.library_path`           | Path to the Calibre library root (needed to read `metadata.db`)         |
-| `calibre.drop_folder`            | Watched folder Calibre is configured to auto-import from                |
-| `calibre.drop_folder_timeout`    | Seconds Bindery waits for Calibre to pick up the file (default 120)     |
+Both containers must mount the same book library volume. Bindery moves the file first, then tells Calibre where it landed via HTTP. A Calibre failure cannot orphan a downloaded book.
 
-### When to use this mode
+### Step 1 — Install the Bindery Bridge plugin
 
-- Calibre runs in a separate container. Sharing `calibredb` across container boundaries is messy; sharing a folder is trivial.
-- You already have a Calibre setup with "Add books from folder" working — Bindery just becomes another producer.
-- The Calibre host UID is different from the Bindery UID, so `calibredb` wouldn't be able to write the library directly.
+#### Option A: manual (desktop Calibre)
+
+1. Download `calibre-bridge-vX.Y.Z.zip` from [bindery-plugins releases](https://github.com/vavallee/bindery-plugins/releases).
+2. In Calibre: **Preferences → Plugins → Load plugin from file** → select the `.zip`.
+3. Restart Calibre.
+
+#### Option B: kubectl exec (container / PVC)
+
+The Calibre GUI file picker only sees paths inside the container — you can't browse to a zip on your laptop. Install directly into the running pod instead:
+
+```bash
+# Download into the container
+kubectl exec -n <namespace> deployment/<calibre-deployment> -- \
+  wget -q -O /tmp/calibre-bridge.zip \
+  https://github.com/vavallee/bindery-plugins/releases/download/v-calibre-bridge-X.Y.Z/calibre-bridge-vX.Y.Z.zip
+
+# Install (calibre-customize is part of the linuxserver/calibre image)
+kubectl exec -n <namespace> deployment/<calibre-deployment> -- \
+  calibre-customize -a /tmp/calibre-bridge.zip
+
+# Restart the pod to activate
+kubectl rollout restart deployment/<calibre-deployment> -n <namespace>
+```
+
+After restart the plugin HTTP server starts automatically.
+
+#### Option C: Kubernetes init-container (GitOps)
+
+The `charts/calibre-plugin-installer` Helm chart in [bindery-plugins](https://github.com/vavallee/bindery-plugins) injects an init-container that downloads and installs the plugin before Calibre starts. See [`docs/installation.md`](https://github.com/vavallee/bindery-plugins/blob/main/docs/installation.md) in that repo for full setup.
+
+### Step 2 — Configure the plugin
+
+Open **Calibre → Preferences → Plugins → User plugins → Bindery Bridge → Customize**:
+
+| Setting | Recommended value | Notes |
+|---------|-------------------|-------|
+| **Listen port** | `8099` | Any free port works |
+| **Bind host** | `0.0.0.0` | Required for cross-pod access; `127.0.0.1` only works on bare-metal |
+| **API key** | (generate one) | `openssl rand -hex 32` |
+
+After saving, the dialog restarts the HTTP server in-place — no Calibre restart needed.
+
+Verify the plugin is listening:
+
+```bash
+kubectl exec -n <namespace> deployment/<calibre-deployment> -- \
+  ss -tlnp | grep 8099
+# Expected: LISTEN 0 5 0.0.0.0:8099
+```
+
+### Step 3 — Expose port 8099 in Kubernetes
+
+```yaml
+# Add to your Calibre Service spec.ports
+- name: plugin
+  port: 8099
+  targetPort: 8099
+  protocol: TCP
+```
+
+### Step 4 — Configure Bindery
+
+In Bindery: **Settings → Calibre**:
+
+| Field | Value |
+|-------|-------|
+| **Mode** | `plugin` |
+| **Library path** | Path to the Calibre library root inside Bindery's container (e.g. `/media/BOOKS`) |
+| **Plugin URL** | `http://calibre.<namespace>.svc.cluster.local:8099` |
+| **Plugin API key** | The key you set in Step 2 |
+
+Click **Test connection** — it calls `GET /v1/health` and returns the plugin version and Calibre version on success.
+
+### Plugin mode failure behaviour
+
+| Scenario | Bindery behaviour |
+|----------|------------------|
+| Plugin returns `201` | Calibre book id stored on the Bindery book row |
+| Plugin returns `409` (duplicate) | Existing Calibre id recorded; no error |
+| Plugin returns `503` (library swap) | Retried once after 1 s; failure logged if still 503 |
+| Plugin unreachable / timeout | Import is **not** rolled back — the book is in the library. Failure logged. Re-trigger via **Settings → Calibre → Test** or wait for next auto-import |
+
+See [docs/CALIBRE-PLUGIN.md](https://github.com/vavallee/bindery/blob/main/docs/CALIBRE-PLUGIN.md) for the complete plugin setup reference.
+
+---
 
 ## Library import
 
-If you already have a Calibre library and want Bindery to adopt it (treat existing Calibre books as if they had been downloaded by Bindery), point Bindery at the library via **Settings → Library → Import from Calibre**. Bindery will:
+If you already have a Calibre library and want Bindery to adopt it, point Bindery at the library via **Settings → Library → Import from Calibre**. Bindery will:
 
 1. Read Calibre's `metadata.db`.
 2. For each book, resolve the author + title against Bindery's metadata providers (OpenLibrary / Google Books / Hardcover).
 3. Create matching author and book rows, linking to the original file path.
 4. Record the Calibre book id so future updates stay in sync.
 
-This is a **one-way** import. Changes to metadata in Calibre after the import are not synced back to Bindery; changes in Bindery are not pushed to Calibre. The relationship is "Bindery knows which books came from Calibre" — nothing more.
+This is a **one-way** import. Changes to metadata in Calibre after the import are not synced back to Bindery.
+
+---
 
 ## Choosing a mode — quick decision tree
 
@@ -71,16 +157,20 @@ Do you run Calibre?
 ├── no   → mode: off
 └── yes
     └── Can Bindery exec calibredb against the library dir?
-        ├── yes  → mode: calibredb      (simpler, single step)
-        └── no   → mode: drop_folder   (polls metadata.db)
+        ├── yes  → mode: calibredb   (simpler, single step)
+        └── no   → mode: plugin      (HTTP bridge, cross-container)
 ```
+
+---
 
 ## Known limitations
 
-- **No Calibre-server sync** — Bindery talks to the library files on disk, not Calibre's content server HTTP API. Remote Calibre installs need a shared filesystem (NFS, SMB, rclone, etc.).
 - **No metadata sync-back** — if you edit cover/title/author in Calibre, Bindery doesn't notice. Re-run the library import to refresh.
 - **No format conversion** — Bindery doesn't invoke `ebook-convert`. Whatever format the indexer served is what ends up in both libraries.
+- **Shared volume required for plugin mode** — both Bindery and Calibre must mount the same library path. Bindery moves the file first; the plugin path it POSTs must resolve inside the Calibre container.
 
 ## See also
 
-- [Troubleshooting](Troubleshooting) — permission issues when Bindery and Calibre run under different UIDs.
+- [docs/CALIBRE-PLUGIN.md](https://github.com/vavallee/bindery/blob/main/docs/CALIBRE-PLUGIN.md) — full plugin reference and HTTP API spec
+- [bindery-plugins repo](https://github.com/vavallee/bindery-plugins) — plugin source, releases, and protocol docs
+- [Troubleshooting](Troubleshooting) — permission issues when Bindery and Calibre run under different UIDs
