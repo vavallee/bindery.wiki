@@ -71,17 +71,20 @@ Bindery emits `Content-Security-Policy: … frame-ancestors 'none'` and `X-Frame
 
 ## SSO: Authelia / Authentik (ForwardAuth)
 
-Bindery has no first-class SSO integration, but it plays cleanly with ForwardAuth-style proxies. The pattern:
+Bindery v0.23.0+ supports a first-class `proxy` auth mode that trusts an upstream identity header and auto-provisions Bindery users from the IdP — no separate Bindery password needed. See [docs/auth-proxy.md](../blob/main/docs/auth-proxy.md) for full setup instructions and security requirements.
 
-1. The proxy handles authentication via Authelia/Authentik.
-2. On authenticated requests, the proxy forwards traffic to Bindery.
-3. Bindery's own auth is **still in play** — you still need either a Bindery user, the API key, or `auth.mode=disabled` to actually reach the app.
+**Short version:**
+1. Set `BINDERY_TRUSTED_PROXY` to your proxy's IP/CIDR.
+2. Set `BINDERY_PROXY_AUTH_HEADER` to match your proxy's identity header (`Remote-User` for Authelia, `X-Authentik-Username` for Authentik).
+3. Set auth mode to `proxy` in Settings → General → Security.
 
-The simplest combination for homelab users:
+The login page hides the password form and shows "Sign in via your SSO provider" in proxy mode.
 
-- **Proxy** — Authelia/Authentik in front, doing the heavy lifting (2FA, session duration, group-based ACLs).
-- **Bindery** — flip `auth.mode` to `disabled` from the Settings → Security tab, or via `PUT /api/v1/auth/mode` with body `{"mode":"disabled"}`. Since the network path is already authenticated by the proxy, Bindery's login form is redundant. The setting lives in the `settings` table — there is no env-var override, so the mode is per-install, not per-restart.
-- **API access from scripts** — still works via `X-Api-Key` even when `auth.mode=disabled`; set the header on the proxy-exempt route.
+**If you're on v0.22.x or earlier** and cannot use proxy mode yet, the previous pattern still works:
+
+- **Proxy** — Authelia/Authentik in front, doing the heavy lifting.
+- **Bindery** — flip `auth.mode` to `disabled` from Settings → Security, or via `PUT /api/v1/auth/mode {"mode":"disabled"}`. Since the network path is already authenticated by the proxy, Bindery's login form is redundant.
+- **API access from scripts** — still works via `X-Api-Key` even in `disabled` mode.
 
 ### Traefik + Authelia example
 

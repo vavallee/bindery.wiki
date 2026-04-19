@@ -122,3 +122,103 @@ Recovery: delete the users row and let the setup wizard re-run on the next page 
   ```
 
 Reload the UI — Bindery detects zero users and shows the initial setup wizard so you can set a new username + password. API keys and stored settings are untouched.
+
+---
+
+## Proxy SSO (v0.23.0+)
+
+### Bindery refuses to start: `proxy mode requires BINDERY_TRUSTED_PROXY`
+
+`BINDERY_TRUSTED_PROXY` is empty. Proxy mode will not start without it — this prevents any LAN host from forging `X-Forwarded-User: admin`. Set it to your proxy's IP or CIDR (e.g. `172.20.0.0/16` for a Docker bridge network).
+
+### Every request returns `401 Unauthorized` in proxy mode
+
+Two common causes:
+
+1. **Source IP not in trusted list.** Check startup logs for `trusted proxies: [...]`. The IP Bindery sees for the request must match. In Docker, use the bridge network CIDR, not the container IP. Enable `BINDERY_LOG_LEVEL=debug` to log the source IP on each request.
+2. **Header name mismatch.** Authelia uses `Remote-User`; Authentik uses `X-Authentik-Username`. Set `BINDERY_PROXY_AUTH_HEADER` to match your proxy's header. Inspect headers with `BINDERY_LOG_LEVEL=debug`.
+
+### Login page still shows password form when proxy mode is active
+
+Auth mode is not set to `proxy`. Confirm with `GET /api/v1/auth/status` — the response should include `"mode": "proxy"`. If not, set it via Settings → General → Security or:
+
+```
+PUT /api/v1/auth/mode
+{"mode": "proxy"}
+```
+
+### New Bindery user created every time the IdP renames a user
+
+Auto-provisioning ties the user row to the username in the header. If the IdP changes the username (e.g. email rename), a new row is created and the old user's data becomes inaccessible. Switch to a stable identifier — see [docs/auth-proxy.md](../blob/main/docs/auth-proxy.md#header-choice-stability-matters). An admin can merge orphaned users from Settings → Users.
+
+### Forged header accepted from an untrusted host
+
+`BINDERY_TRUSTED_PROXY` is too broad (e.g. `0.0.0.0/0`). Tighten it to only your proxy's IP or pod subnet. Confirm the effective list in startup logs.
+
+---
+
+## OIDC (v0.24.0+)
+
+### `invalid_client` or `unauthorized_client` error on callback
+
+Client ID / secret mismatch, or redirect URI not registered in the IdP. Verify the redirect URI exactly matches `<BINDERY_OIDC_REDIRECT_BASE_URL>/api/v1/auth/oidc/<provider-id>/callback`.
+
+### `state mismatch` or `nonce mismatch` error on callback
+
+The state cookie set during login redirect was lost before the callback arrived. Usually caused by the reverse proxy stripping `Set-Cookie` response headers, or the callback being served on a different domain. Ensure your proxy passes `Set-Cookie` headers unchanged.
+
+### OIDC login button does not appear on login page
+
+The provider is not configured or not saved. Check **Settings → Security → OIDC Providers**. Confirm the provider has `issuer`, `client_id`, and `client_secret` set.
+
+### `issuer mismatch` in token validation
+
+The `issuer` in the Bindery provider config does not match the `iss` claim in the ID token. For Keycloak this includes the realm: `https://keycloak.example.com/realms/<realm>`. For Authentik it includes the application slug: `https://auth.example.com/application/o/<slug>/`.
+
+### OIDC logout from IdP doesn't log out of Bindery
+
+The Bindery session cookie is independent of the IdP session. To force global logout: regenerate the session secret in **Settings → General → Security → Rotate session secret**. Per-session revocation is planned for a future release.
+
+### Bindery cannot reach IdP discovery URL
+
+Bindery must be able to reach `<issuer>/.well-known/openid-configuration` from inside the container or pod. Check network policy or firewall rules. Use `BINDERY_LOG_LEVEL=debug` to see the fetch attempt URL.
+
+---
+
+## Multi-user (v1.0+)
+
+### Migration fails at startup: `orphaned rows detected`
+
+Rows in `downloads` or other tables have broken foreign keys from earlier bugs. The migration prints a `DELETE` or `UPDATE` repair query — run it against the database, then restart Bindery.
+
+### Migration fails mid-run and Bindery exits
+
+The migration runs in a transaction. If it fails, the database is not left in a half-migrated state — Bindery exits cleanly. Restore from the pre-upgrade backup, fix the reported issue, and retry. Always take a backup before upgrading to v1.0 — see [docs/auth-multiuser.md](../blob/main/docs/auth-multiuser.md#before-you-upgrade).
+
+### `403 Forbidden` on API mutations that worked before v1.0
+
+CSRF tokens are now required for session-cookie-authenticated mutations. Either:
+- Switch to API-key auth (`X-Api-Key`), which is CSRF-exempt.
+- Fetch a token: `GET /api/v1/auth/csrf`, then include `X-CSRF-Token: <token>` on mutations.
+
+### User A can see User B's data via the API
+
+This is a bug. File an issue with the exact API endpoint. As a workaround, ensure user A does not have the `admin` role (admins can see all users' data by design).
+
+### OIDC user auto-provisioned but needs the admin role
+
+Set `allowed_admin_groups` in the OIDC provider config to the IdP group name. Existing provisioned users need a manual role update:
+
+```
+PUT /api/v1/auth/users/{id}
+{"role": "admin"}
+```
+
+---
+
+## See also
+
+- [docs/auth-proxy.md](../blob/main/docs/auth-proxy.md) — Proxy SSO setup with Traefik/Authelia and Caddy/Authentik
+- [docs/auth-oidc.md](../blob/main/docs/auth-oidc.md) — OIDC setup for Google, Authelia, Authentik, Keycloak
+- [docs/auth-multiuser.md](../blob/main/docs/auth-multiuser.md) — Multi-user upgrade guide and v1.0 migration
+- [Reverse proxy and SSO](Reverse-proxy-and-SSO) — Traefik / Caddy / Nginx reverse proxy recipes

@@ -23,6 +23,18 @@ For installation and configuration reference, see [docs/DEPLOYMENT.md](https://g
 | **[Calibre integration](Calibre-integration)** | Post-import sync via `calibredb`, drop-folder mode, and library import |
 | **[OPDS](OPDS)** | Browse and download your library from KOReader, Moon+ Reader, or any OPDS app |
 
+## How-to guides
+
+Step-by-step walkthroughs for common tasks.
+
+**Authentication — v0.23.0 proxy auth mode**
+
+| | |
+|---|---|
+| **[Set up Authelia forward-auth](Howto-Authelia-proxy-auth)** | Connect Authelia's forward-auth middleware so users sign in via Authelia and land in Bindery without a second login prompt |
+| **[Set up Authentik forward-auth](Howto-Authentik-proxy-auth)** | Connect Authentik's embedded outpost so users sign in via Authentik and land in Bindery automatically |
+| **[Troubleshoot a stuck proxy login](Howto-Troubleshoot-proxy-login)** | Systematic step-by-step diagnosis for `401`, redirect loops, missing headers, and OPDS/script breakage |
+
 ## Reference
 
 | | |
