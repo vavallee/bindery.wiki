@@ -26,6 +26,12 @@
 - [Rotate OIDC client secrets](Howto-Rotate-OIDC-secrets)
 - [Recover from broken OIDC](Howto-Recover-broken-OIDC)
 
+**How-to guides — multi-user (v1.0)**
+- [Migrate to multi-user mode](Howto-Migrate-to-multi-user)
+- [Add a second user](Howto-Add-a-second-user)
+- [Recover admin access](Howto-Recover-admin-access)
+- [CSRF tokens in scripts](Howto-CSRF-tokens)
+
 **Reference**
 - [Troubleshooting](Troubleshooting)
 - [Quality profiles](Quality-profiles)

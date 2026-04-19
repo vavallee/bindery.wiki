@@ -46,6 +46,15 @@ Step-by-step walkthroughs for common tasks.
 | **[Rotate OIDC client secrets](Howto-Rotate-OIDC-secrets)** | Safely rotate secrets at the IdP and update Bindery without disrupting existing sessions |
 | **[Recover from broken OIDC config](Howto-Recover-broken-OIDC)** | Regain access, diagnose the failure, fix or remove the broken provider |
 
+**Multi-user — v1.0.0**
+
+| | |
+|---|---|
+| **[Migrate to multi-user mode](Howto-Migrate-to-multi-user)** | Backup, dry-run, and upgrade steps for migration 019 — a one-way door on SQLite |
+| **[Add a second user](Howto-Add-a-second-user)** | Create local, OIDC, and proxy-auth users; manage roles; delete users safely |
+| **[Recover admin access](Howto-Recover-admin-access)** | Regain admin when the last admin account is locked out, deleted, or forgotten |
+| **[Use CSRF tokens in scripts](Howto-CSRF-tokens)** | Add the CSRF preflight to session-cookie scripts, or migrate to API-key auth |
+
 ## Reference
 
 | | |
