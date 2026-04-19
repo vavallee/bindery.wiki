@@ -35,6 +35,17 @@ Step-by-step walkthroughs for common tasks.
 | **[Set up Authentik forward-auth](Howto-Authentik-proxy-auth)** | Connect Authentik's embedded outpost so users sign in via Authentik and land in Bindery automatically |
 | **[Troubleshoot a stuck proxy login](Howto-Troubleshoot-proxy-login)** | Systematic step-by-step diagnosis for `401`, redirect loops, missing headers, and OPDS/script breakage |
 
+**Authentication — v0.24.0 OIDC**
+
+| | |
+|---|---|
+| **[Set up Google Sign-In](Howto-Google-OIDC)** | Register a Google OAuth 2.0 client and add it as a Bindery OIDC provider |
+| **[Set up GitHub OAuth](Howto-GitHub-OIDC)** | Wire GitHub → Dex → Bindery for GitHub-authenticated logins with stable user identity |
+| **[Set up Authelia as OIDC provider](Howto-Authelia-OIDC)** | Use Authelia's native OIDC endpoint (vs Phase 1 forward-auth); includes group-based role mapping |
+| **[Set up Keycloak](Howto-Keycloak-OIDC)** | Create a confidential Keycloak client, configure group mapper, connect to Bindery |
+| **[Rotate OIDC client secrets](Howto-Rotate-OIDC-secrets)** | Safely rotate secrets at the IdP and update Bindery without disrupting existing sessions |
+| **[Recover from broken OIDC config](Howto-Recover-broken-OIDC)** | Regain access, diagnose the failure, fix or remove the broken provider |
+
 ## Reference
 
 | | |
