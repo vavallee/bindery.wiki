@@ -24,30 +24,33 @@ At this point the old secret is **immediately invalid** at the IdP — existing 
 
 ### 2. Update the secret in Bindery
 
+You only need to send the new secret — you do not need to fetch and repost all other fields. The `PUT` endpoint uses **secret-preservation semantics**:
+
+- Pass the new secret explicitly → stored.
+- Pass an empty string `""` → existing secret is preserved unchanged.
+- New providers with an empty `client_secret` → rejected with `400`.
+
+This means you can rotate just the secret field without touching issuer, scopes, or groups:
+
 ```bash
 curl -X PUT http://bindery:8787/api/v1/settings/auth/oidc/providers/<provider-id> \
   -H "X-Api-Key: <admin-key>" \
   -H "Content-Type: application/json" \
   -d '{
     "id": "<provider-id>",
-    "name": "<provider-name>",
-    "issuer": "<issuer-url>",
-    "client_id": "<client-id>",
-    "client_secret": "<new-secret>",
-    "scopes": "openid email profile"
+    "client_secret": "<new-secret>"
   }'
 ```
 
-Replace the entire provider object — the API accepts a full replacement. Retrieve the current values first if needed:
+All other fields not included in the body are left unchanged. To confirm the non-secret fields were preserved:
 
 ```bash
 curl -s http://bindery:8787/api/v1/settings/auth/oidc/providers/<provider-id> \
   -H "X-Api-Key: <admin-key>"
+# client_secret is omitted from the response — it is write-only
 ```
 
-Note: the response omits `client_secret` for security — you only need to update that field.
-
-**Expected result:** `200 OK` with the updated provider object. No restart required.
+**Expected result:** `200 OK`. No restart required.
 
 ### 3. Verify new logins work
 
@@ -63,6 +66,60 @@ Users already logged in should not be logged out. Their HMAC session cookies are
 # This should return 200 if the session cookie is still valid
 curl -s -b "bindery_session=<existing-cookie>" \
   http://bindery:8787/api/v1/auth/status | jq .authenticated
+```
+
+---
+
+## API scripting notes
+
+### Secret-preservation contract
+
+The `PUT /api/v1/settings/auth/oidc/providers/<id>` endpoint has write-only secret semantics — `client_secret` is never returned in GET responses. The contract for the PUT body:
+
+| `client_secret` value | Effect |
+|---|---|
+| Non-empty string | Secret is updated to the new value |
+| Empty string `""` | Existing secret is preserved unchanged |
+| Field absent from body | Same as empty string — secret preserved |
+| Empty string on a **new** provider | Rejected with `400 Bad Request` |
+
+This design means the Settings UI can safely fetch public provider config (issuer, scopes, groups) and repost it on save without blanking secrets it never had access to. It also means you can rotate one provider's secret in a single targeted request without reading or reposting anything else.
+
+### Minimal secret-rotation curl
+
+```bash
+# Rotate the secret for provider "google" — no other fields touched
+curl -X PUT http://bindery:8787/api/v1/settings/auth/oidc/providers/google \
+  -H "X-Api-Key: <admin-key>" \
+  -H "Content-Type: application/json" \
+  -d '{"id": "google", "client_secret": "<new-secret>"}'
+```
+
+### Updating non-secret fields without disturbing the secret
+
+```bash
+# Update scopes — secret preserved because client_secret is omitted
+curl -X PUT http://bindery:8787/api/v1/settings/auth/oidc/providers/google \
+  -H "X-Api-Key: <admin-key>" \
+  -H "Content-Type: application/json" \
+  -d '{"id": "google", "scopes": "openid email profile groups"}'
+```
+
+### Creating a new provider (secret required)
+
+```bash
+# New providers must include a non-empty client_secret — 400 otherwise
+curl -X POST http://bindery:8787/api/v1/settings/auth/oidc/providers \
+  -H "X-Api-Key: <admin-key>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "id": "keycloak",
+    "name": "Keycloak",
+    "issuer": "https://keycloak.example.com/realms/myrealm",
+    "client_id": "bindery",
+    "client_secret": "<required-non-empty>",
+    "scopes": "openid email profile"
+  }'
 ```
 
 ---
@@ -89,6 +146,8 @@ curl -X POST http://bindery:8787/api/v1/auth/rotate-secret \
 | New logins fail with `invalid_client` after updating Bindery | Old secret still cached somewhere, or PUT body was malformed | Verify the update: `GET /api/v1/settings/auth/oidc/providers/<id>` — check `client_id`. Re-PUT with the correct body. |
 | `invalid_client` immediately after IdP rotation | Bindery hasn't been updated yet (step 1 completed but not step 2) | Complete step 2 — update the secret in Bindery |
 | Session secret rotation logged everyone out | Expected — that's what it does | Warn users before rotating the session secret. It is not the same as rotating the OIDC client secret. |
-| Can't retrieve current provider config to do the PUT | `client_secret` is not returned by the API | Keep a record of your provider configs (id, name, issuer, client_id, scopes, groups) separately. Only the secret needs to change. |
+| Want to rotate secret without knowing other field values | `client_secret` is not returned by GET, but you don't need other fields for rotation | Send only `{"id": "<id>", "client_secret": "<new>"}` — all other fields are preserved (see API scripting notes above) |
+| PUT with empty `client_secret` silently leaves old secret active | Secret-preservation semantics — empty string means "keep existing" | Pass the new secret value explicitly; don't pass `""` thinking it clears the field |
+| `400 Bad Request` when creating a new provider | New providers require a non-empty `client_secret` | Include `"client_secret": "<value>"` in the POST body |
 
 See also: [Troubleshooting — OIDC](Troubleshooting#oidc-v0240) | [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md#client-secret-storage)
