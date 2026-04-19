@@ -167,6 +167,14 @@ Client ID / secret mismatch, or redirect URI not registered in the IdP. Verify t
 
 The state cookie set during login redirect was lost before the callback arrived. Usually caused by the reverse proxy stripping `Set-Cookie` response headers, or the callback being served on a different domain. Ensure your proxy passes `Set-Cookie` headers unchanged.
 
+### Two IdP users from different providers map to the same Bindery account
+
+This cannot happen by design — Bindery's mapping key is the composite `(oidc_issuer, oidc_sub)`, not `oidc_sub` alone. Two providers can both emit `sub=1234` for different people, but because the issuer URL is different, they map to different Bindery users. If you observe cross-provider collision, file a bug.
+
+### OIDC client secret is visible to anyone with database read access
+
+Client secrets are stored as plaintext in the `settings` table — the same posture as indexer API keys and download-client passwords. This is a known limitation. Protect `bindery.db` with `chmod 600`, restrict `kubectl exec` / `docker exec` access, and treat database backup files as sensitive. An env-var secret-ref pattern (reading secrets from environment variables instead of storing them in the DB) is planned for a future release.
+
 ### OIDC login button does not appear on login page
 
 The provider is not configured or not saved. Check **Settings → Security → OIDC Providers**. Confirm the provider has `issuer`, `client_id`, and `client_secret` set.
@@ -218,7 +226,9 @@ PUT /api/v1/auth/users/{id}
 
 ## See also
 
-- [docs/auth-proxy.md](../blob/main/docs/auth-proxy.md) — Proxy SSO setup with Traefik/Authelia and Caddy/Authentik
-- [docs/auth-oidc.md](../blob/main/docs/auth-oidc.md) — OIDC setup for Google, Authelia, Authentik, Keycloak
-- [docs/auth-multiuser.md](../blob/main/docs/auth-multiuser.md) — Multi-user upgrade guide and v1.0 migration
+- [docs/troubleshooting-auth.md](https://github.com/vavallee/bindery/blob/main/docs/troubleshooting-auth.md) — consolidated symptom→cause→fix table covering every risk mitigation across all auth phases (proxy bypass, OIDC sub collision, session rotation, CSRF, data isolation, migration failures)
+- [docs/auth-proxy.md](https://github.com/vavallee/bindery/blob/main/docs/auth-proxy.md) — Proxy SSO setup with Traefik/Authelia and Caddy/Authentik
+- [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md) — OIDC setup for Google, Authelia, Authentik, Keycloak
+- [docs/multi-user.md](https://github.com/vavallee/bindery/blob/main/docs/multi-user.md) — Multi-user role model, capability matrix, user management
+- [docs/upgrade-v2.md](https://github.com/vavallee/bindery/blob/main/docs/upgrade-v2.md) — v1.0 upgrade guide with backup, dry-run, and rollback steps
 - [Reverse proxy and SSO](Reverse-proxy-and-SSO) — Traefik / Caddy / Nginx reverse proxy recipes
