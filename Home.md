@@ -27,7 +27,7 @@ For installation and configuration reference, see [docs/DEPLOYMENT.md](https://g
 
 Step-by-step walkthroughs for common tasks.
 
-**Authentication — v0.23.0 proxy auth mode**
+**Authentication — proxy auth (v1.0.0)**
 
 | | |
 |---|---|
@@ -35,7 +35,7 @@ Step-by-step walkthroughs for common tasks.
 | **[Set up Authentik forward-auth](Howto-Authentik-proxy-auth)** | Connect Authentik's embedded outpost so users sign in via Authentik and land in Bindery automatically |
 | **[Troubleshoot a stuck proxy login](Howto-Troubleshoot-proxy-login)** | Systematic step-by-step diagnosis for `401`, redirect loops, missing headers, and OPDS/script breakage |
 
-**Authentication — v0.24.0 OIDC**
+**Authentication — OIDC (v1.0.0)**
 
 | | |
 |---|---|
