@@ -90,6 +90,7 @@ For external users with domain restriction, consider an intermediary like Dex (s
 | Login button doesn't appear | Provider not saved, or `BINDERY_OIDC_REDIRECT_BASE_URL` not set | Check Settings → Security → OIDC Providers; confirm the env var is set and Bindery was restarted |
 | `Error 400: redirect_uri_mismatch` with path prefix | `BINDERY_OIDC_REDIRECT_BASE_URL` includes a path (e.g. `/bindery`) but the registered URI doesn't | Register `https://example.com/bindery/api/v1/auth/oidc/google/callback` in Google Console |
 | `Access blocked: This app's request is invalid` | OAuth consent screen not configured | Complete the consent screen setup in Google Cloud Console |
-| After login, Bindery shows 500 | OIDC backend not yet deployed (pre-#4 merge) | This is a draft — fill in once #4 lands |
+| After login, Bindery shows 500 | Issuer URL mismatch — `accounts.google.com` vs `https://accounts.google.com` | Use `https://accounts.google.com` (with scheme) as the issuer in the provider config |
+| User lands back at login with no error | `state` cookie expired before callback — common with slow consent flows | Try again; if it recurs, check that your reverse proxy isn't stripping `Set-Cookie` headers from the `/api/v1/auth/oidc/` path |
 
 See also: [Troubleshooting — OIDC](Troubleshooting#oidc-v0240) | [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md)
