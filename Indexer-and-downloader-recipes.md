@@ -1,6 +1,6 @@
 # Indexer and downloader recipes
 
-Bindery speaks the Newznab + Torznab APIs for search, and the SABnzbd + qBittorrent APIs for downloads. It does not implement direct clients for specific indexer sites — everything goes through the standard protocols, so anything that exposes a Newznab or Torznab endpoint will work.
+Bindery speaks the Newznab + Torznab APIs for search, and the SABnzbd, NZBGet, qBittorrent, Transmission, and Deluge APIs for downloads. It does not implement direct clients for specific indexer sites — everything goes through the standard protocols, so anything that exposes a Newznab or Torznab endpoint will work.
 
 ## Indexers
 
@@ -91,6 +91,19 @@ Then set the SABnzbd `books` category folder to `/downloads/books` and the Binde
 | Category    | `books` (qBit → Options → Downloads → "Automatically add…" auto-creates)          |
 
 qBittorrent's category tags are how Bindery distinguishes its downloads from Radarr / Sonarr torrents sharing the same client. Make sure the category name matches exactly on both sides.
+
+### Deluge
+
+**Settings → Download clients → Add → Deluge**:
+
+| Field       | Value                                                                             |
+|-------------|-----------------------------------------------------------------------------------|
+| Host        | `deluge`  (docker service name) or `http://192.168.1.x:8112`                      |
+| Port        | `8112` (Deluge Web UI port)                                                       |
+| Password    | Deluge Web UI password                                                            |
+| Label       | `books` (optional — requires the **Label** plugin enabled in Deluge)              |
+
+Deluge's Web UI uses a single password with no username, so Bindery does not ask for one. If you set a Label, make sure the Label plugin is enabled under Deluge → Preferences → Plugins, otherwise the label is silently ignored.
 
 ### Pattern for path remapping
 

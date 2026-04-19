@@ -17,7 +17,7 @@ For installation and configuration reference, see [docs/DEPLOYMENT.md](https://g
 
 | | |
 |---|---|
-| **[Indexer and downloader recipes](Indexer-and-downloader-recipes)** | NZBGeek, DrunkenSlug, Prowlarr, Jackett, SABnzbd, qBittorrent — connection tips and category IDs |
+| **[Indexer and downloader recipes](Indexer-and-downloader-recipes)** | NZBGeek, DrunkenSlug, Prowlarr, Jackett, SABnzbd, NZBGet, qBittorrent, Transmission, Deluge — connection tips and category IDs |
 | **[Prowlarr](Prowlarr)** | Wire Prowlarr-managed indexers into Bindery via Newznab / Torznab — no dedicated Prowlarr type needed |
 | **[Reverse proxy and SSO](Reverse-proxy-and-SSO)** | Traefik, Caddy, Nginx — with optional Authelia / Authentik authentication |
 | **[Calibre integration](Calibre-integration)** | Post-import sync via `calibredb`, drop-folder mode, and library import |
@@ -31,4 +31,5 @@ For installation and configuration reference, see [docs/DEPLOYMENT.md](https://g
 | **[Quality profiles](Quality-profiles)** | Format preference order (EPUB / MOBI / AZW3 / PDF) and cutoff rules |
 | **[Delay profiles](Delay-profiles)** | Hold off grabbing for N hours to let better releases appear |
 | **[Custom formats](Custom-formats)** | Regex-based scoring for RETAIL, freeleech, edition tags |
+| **[Naming tokens](Naming-Tokens)** | Template tokens (`{Author}`, `{Title}`, `{ASIN}`, `{ext}`, …) and sanitisation rules |
 | **[Notifications](Notifications)** | Send grab/import/failure events to ntfy, Slack, Discord, Home Assistant |
