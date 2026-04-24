@@ -55,6 +55,20 @@ One Bindery indexer per Jackett-managed tracker. This gets repetitive fast; most
 
 ## Download clients
 
+Bindery supports SABnzbd, NZBGet, qBittorrent, Transmission, and Deluge. All five clients expose a **Use SSL** toggle (for HTTPS) and a **URL Base** field (for reverse-proxy subpaths). Both are configured under **Settings → Download Clients → Edit**.
+
+### Reverse-proxy subpaths (URL Base)
+
+If you run a download client behind a reverse-proxy at a subpath (e.g. `https://nas.local/qbit`), set **URL Base** to `/qbit`. Bindery prepends it between `host:port` and the client's API path, so the final URL becomes `https://nas.local:443/qbit/api/v2/...`.
+
+Accepted formats — all of the following resolve to `/qbit`:
+- `qbit`
+- `/qbit`
+- `/qbit/`
+- `https://nas.local/qbit` (full URL pasted by mistake — only the path segment is kept)
+
+Leave the field empty if the client is accessed directly at `host:port` with no subpath.
+
 Bindery supports SABnzbd for Usenet and qBittorrent for torrents. Both clients run alongside Bindery in the typical homelab stack.
 
 ### SABnzbd
@@ -91,6 +105,36 @@ Then set the SABnzbd `books` category folder to `/downloads/books` and the Binde
 | Category    | `books` (qBit → Options → Downloads → "Automatically add…" auto-creates)          |
 
 qBittorrent's category tags are how Bindery distinguishes its downloads from Radarr / Sonarr torrents sharing the same client. Make sure the category name matches exactly on both sides.
+
+### NZBGet
+
+**Settings → Download clients → Add → NZBGet**:
+
+| Field       | Value                                                                             |
+|-------------|-----------------------------------------------------------------------------------|
+| Host        | `nzbget`  (docker service name) or `http://192.168.1.x:6789`                      |
+| Port        | `6789`                                                                            |
+| Username    | NZBGet username (default: `nzbget`)                                               |
+| Password    | NZBGet password (default: `tegbzn6789`)                                           |
+| Category    | `books` (create it in NZBGet → Settings → Categories)                             |
+| Use SSL     | Off unless you've configured NZBGet with TLS                                      |
+
+Bindery uses the NZBGet JSON-RPC API at `/jsonrpc`. If NZBGet is behind a reverse proxy at a subpath, set **URL Base** accordingly.
+
+### Transmission
+
+**Settings → Download clients → Add → Transmission**:
+
+| Field       | Value                                                                             |
+|-------------|-----------------------------------------------------------------------------------|
+| Host        | `transmission`  (docker service name) or `http://192.168.1.x:9091`               |
+| Port        | `9091`                                                                            |
+| Username    | Transmission RPC username (blank if auth disabled)                                |
+| Password    | Transmission RPC password (blank if auth disabled)                                |
+| URL Base    | `/transmission` if behind a proxy; empty for direct access                        |
+| Category    | Used as the download directory label — Bindery prefixes the download path with this value when reporting completed downloads |
+
+Transmission's RPC endpoint is at `/transmission/rpc` by default. If you run Transmission behind a reverse proxy that strips the `/transmission` prefix, set **URL Base** to match your proxy configuration.
 
 ### Deluge
 
