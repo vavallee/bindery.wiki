@@ -22,6 +22,7 @@
 - [Google Sign-In](Howto-Google-OIDC)
 - [GitHub OAuth via Dex](Howto-GitHub-OIDC)
 - [Authelia as OIDC provider](Howto-Authelia-OIDC)
+- [Authentik](Howto-Authentik-OIDC)
 - [Keycloak](Howto-Keycloak-OIDC)
 - [Rotate OIDC client secrets](Howto-Rotate-OIDC-secrets)
 - [Recover from broken OIDC](Howto-Recover-broken-OIDC)

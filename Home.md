@@ -42,6 +42,7 @@ Step-by-step walkthroughs for common tasks.
 | **[Set up Google Sign-In](Howto-Google-OIDC)** | Register a Google OAuth 2.0 client and add it as a Bindery OIDC provider |
 | **[Set up GitHub OAuth](Howto-GitHub-OIDC)** | Wire GitHub → Dex → Bindery for GitHub-authenticated logins with stable user identity |
 | **[Set up Authelia as OIDC provider](Howto-Authelia-OIDC)** | Use Authelia's native OIDC endpoint (vs Phase 1 forward-auth); includes group-based role mapping |
+| **[Set up Authentik](Howto-Authentik-OIDC)** | Create an Authentik OAuth2/OIDC provider + application, navigate the per-app issuer URL gotcha, wire group claims |
 | **[Set up Keycloak](Howto-Keycloak-OIDC)** | Create a confidential Keycloak client, configure group mapper, connect to Bindery |
 | **[Rotate OIDC client secrets](Howto-Rotate-OIDC-secrets)** | Safely rotate secrets at the IdP and update Bindery without disrupting existing sessions |
 | **[Recover from broken OIDC config](Howto-Recover-broken-OIDC)** | Regain access, diagnose the failure, fix or remove the broken provider |
