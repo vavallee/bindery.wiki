@@ -150,6 +150,31 @@ This is a **one-way** import. Changes to metadata in Calibre after the import ar
 
 ---
 
+## Calibre-Web-Automated (CWA) ingest
+
+If you run [Calibre-Web-Automated](https://github.com/crocodilestick/Calibre-Web-Automated), Bindery can drop a copy of each imported ebook into CWA's watch folder so CWA ingests it automatically.
+
+Set the ingest folder under **Settings → Calibre → Calibre-Web-Automated (CWA)**, in the **Ingest folder path** field. CWA's docs use `/cwa-book-ingest` — mount the **same** path into both the Bindery and CWA containers.
+
+What Bindery does:
+
+- On every successful **ebook** import, it **copies** the file into the ingest folder (audiobooks are not handled — CWA is ebook-only). Bindery keeps its own copy in its library; the ingest copy is what CWA consumes (CWA deletes it after processing).
+- Leave the field blank to disable.
+
+### Avoiding duplicate book rows
+
+If CWA, Calibre, or Audiobookshelf also write into a library that Bindery scans, you can end up with **duplicate book rows**: one from Bindery's own import and one the external tool created, both later picked up by Bindery's scanner.
+
+Current workaround:
+
+1. Set **Import Mode** to **External** under **Settings → General → File Naming**. In External mode Bindery grabs the download but does **not** place the file — your external tool (CWA/Calibre/ABS) files it, and Bindery reconciles it on the next library scan instead of creating its own copy.
+2. Point the ingest destination at the **CWA watch folder**, not Bindery's own scan root, so the imported file lands where the external tool manages it rather than where Bindery re-scans it.
+
+> [!NOTE]
+> This is a **current workaround**, not a fix. Proper dedup and a clean separation of ingest source vs. destination are tracked in [#940](https://github.com/vavallee/bindery/issues/940) / [#941](https://github.com/vavallee/bindery/issues/941) and have **not** shipped yet.
+
+---
+
 ## Choosing a mode — quick decision tree
 
 ```

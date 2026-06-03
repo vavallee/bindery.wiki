@@ -71,6 +71,29 @@ The download client and Bindery likely map paths differently. Example: SABnzbd w
 
 Fix: set **Remote Path Mapping** in Settings → Download Clients so Bindery translates the client's reported path to its own view.
 
+### NZBs stuck in "Waiting" (SABnzbd) or rejected (NZBGet)
+
+This used to happen when the download client couldn't reach the indexer — common in containerized setups where SAB/NZBGet sits on a different network than the indexer.
+
+Bindery now fetches the NZB itself and uploads the **NZB content** to the client (SAB via `mode=addfile`, NZBGet via a base64 append) instead of handing over the indexer URL. The client never needs to reach the indexer, so this class of failure is fixed.
+
+If items still stall after the grab, the failure has moved to the **Bindery→indexer** hop: Bindery couldn't download the NZB. Enable DEBUG (**Settings → Logs → Level → DEBUG**) and look for the NZB fetch attempt.
+
+### Download client test fails with "connection refused"
+
+Bindery appends a diagnostic hint to this error. Two non-obvious causes:
+
+1. **The service is bound to `127.0.0.1` only** and refuses a LAN-IP URL. Bind the download client to `0.0.0.0` (or its LAN interface), or run Bindery and the client in the same network namespace (host networking).
+2. **A host firewall is rejecting the traffic** on a Docker bridge network. Check the host's firewall rules for the client's port.
+
+This is an interface-binding / firewall problem, not a container-IP or Docker-subnet problem — host-networked deployments have no Docker subnet to get wrong.
+
+---
+
+## History tab empty for auto-grabs
+
+Fixed in [#938](https://github.com/vavallee/bindery/issues/938). Scheduler-initiated auto-grabs now record a `Grabbed` history event, the same as manual grabs. Previously only manual grabs wrote history, so monitored-author auto-search left the History tab empty even though downloads were happening.
+
 ---
 
 ## Library scan
@@ -211,14 +234,14 @@ CSRF tokens are now required for session-cookie-authenticated mutations. Either:
 
 ### User A can see User B's data via the API
 
-This is a bug. File an issue with the exact API endpoint. As a workaround, ensure user A does not have the `admin` role (admins can see all users' data by design).
+This is the **documented default**, not a bug. Per-user data isolation is opt-in via the `BINDERY_ENFORCE_TENANCY` environment variable, which defaults **off** — with it unset, every authenticated user shares one library view (single-user behaviour regardless of how many accounts exist). To partition library data per user, set `BINDERY_ENFORCE_TENANCY=true` and restart. Admins can see all users' data regardless of this flag, by design.
 
 ### OIDC user auto-provisioned but needs the admin role
 
 Set `allowed_admin_groups` in the OIDC provider config to the IdP group name. Existing provisioned users need a manual role update:
 
 ```
-PUT /api/v1/auth/users/{id}
+PUT /api/v1/auth/users/{id}/role
 {"role": "admin"}
 ```
 
