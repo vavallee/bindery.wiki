@@ -66,3 +66,9 @@ Step-by-step walkthroughs for common tasks.
 | **[Custom formats](Custom-formats)** | Regex-based scoring for RETAIL, freeleech, edition tags |
 | **[Naming tokens](Naming-Tokens)** | Template tokens (`{Author}`, `{Title}`, `{ASIN}`, `{ext}`, …) and sanitisation rules |
 | **[Notifications](Notifications)** | Send grab/import/failure events to ntfy, Slack, Discord, Home Assistant |
+
+## Contributing
+
+| | |
+|---|---|
+| **[Contributing — onboarding & FAQ](Contributing)** | Dev setup, where to start, why a CI check is red, migrations, changelog fragments, and scope questions |

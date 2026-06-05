@@ -41,3 +41,6 @@
 - [Naming tokens](Naming-Tokens)
 - [Notifications](Notifications)
 - [Security](Security)
+
+**Contributing**
+- [Contributing — onboarding & FAQ](Contributing)
