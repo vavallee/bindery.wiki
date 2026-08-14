@@ -18,6 +18,8 @@ If you need more detail:
 
 If the log buffer doesn't contain enough history (entries were evicted before you looked), restart Bindery with `BINDERY_LOG_LEVEL=debug` in the environment to also write DEBUG output to the container's stdout from the beginning.
 
+**Attaching logs to a bug report:** the **Download** button next to *Clear filters* saves whatever the current filters select as a plain text file (`bindery-logs-<timestamp>.txt`), so you don't need a shell in the container. The file records which filters were actually applied, and API keys, tokens and line breaks are stripped from every line before it is written. An export stops at 50,000 entries and says so. Admin-only, like the rest of the Logs tab.
+
 ---
 
 ## Covers
@@ -71,6 +73,26 @@ The download client and Bindery likely map paths differently. Example: SABnzbd w
 
 Fix: set **Remote Path Mapping** in Settings → Download Clients so Bindery translates the client's reported path to its own view.
 
+Before you audit the mapping, rule out the other two causes, because the message used to blame path remapping for all three: the download may simply not have finished yet, or its files may have been moved into the library or deleted along with the book. Since v1.31.0 the message names what was missing and lists all three.
+
+### A download sits in the Queue and never imports
+
+Bindery does not spend a retry attempt on a download whose files are not on this host, so a download waiting on its files can sit in the Queue indefinitely without failing. That is deliberate: a real download outlasts any retry budget, and burning attempts while waiting used to kill healthy grabs permanently.
+
+If the files never appear, it does not wait forever. After about 30 minutes of finding nothing the download flips to **`importBlocked`** with a message naming the path it checked. From there:
+
+- **Retry import** re-runs the import against the files it has, with a fresh retry budget. Use this once you have fixed a path remap.
+- **Grabbing the release again** from search is allowed on a blocked download and reuses the same Queue row. Use this when the original files are genuinely gone. Before v1.31.0 a blocked download kept its claim on the release and every re-grab answered "already grabbed" with nothing you could click.
+- **Match to book** works the same on a blocked item as on a failed one, if the files are still there but were never matched.
+
+Genuine import failures get 5 attempts, up from 3.
+
+### One format imported and the other silently disappeared
+
+On a book tracked for both an ebook and an audiobook, an import of one format used to mark the other format's still-downloading grab as imported and drop it, because the "already in library" check looked at the book rather than at the format slot the download was filling. Nothing failed and nothing retried, so there was no error to find.
+
+Fixed in v1.31.0. If you have books stuck missing one format from before the upgrade, re-search that format; the missing slot is eligible again.
+
 ### NZBs stuck in "Waiting" (SABnzbd) or rejected (NZBGet)
 
 This used to happen when the download client couldn't reach the indexer — common in containerized setups where SAB/NZBGet sits on a different network than the indexer.
@@ -78,6 +100,20 @@ This used to happen when the download client couldn't reach the indexer — comm
 Bindery now fetches the NZB itself and uploads the **NZB content** to the client (SAB via `mode=addfile`, NZBGet via a base64 append) instead of handing over the indexer URL. The client never needs to reach the indexer, so this class of failure is fixed.
 
 If items still stall after the grab, the failure has moved to the **Bindery→indexer** hop: Bindery couldn't download the NZB. Enable DEBUG (**Settings → Logs → Level → DEBUG**) and look for the NZB fetch attempt.
+
+### Hardlinks are not actually hardlinking
+
+Picking **Hardlink** as the import mode when your download folder and your library sit on different filesystems does not fail — imports quietly fall back to copying, which is why this usually surfaces as "my disk is filling up" rather than as an error. The usual cause is two Docker volume mounts that look like sibling paths inside the container but are separate mounts on the host.
+
+Since v1.31.0 the Import Mode selector shows the warning and the specific reason inline, under the mode buttons where you make the choice, instead of only in the Storage section further down. **Auto** is unaffected; it already picks per download.
+
+The fix is on the host side: mount a single volume that contains both the download directory and the library, so the two paths are on one filesystem.
+
+### Hardcover list sync is slow, or stops partway
+
+A manual **Sync now** used to run inside the web request, so the server's 60 second request timeout cut it off: on a large shelf roughly a third of the books imported and the rest were lost to `context deadline exceeded`, silently. Since v1.31.0 the sync is a background job, the button answers immediately, and the import list row reports progress and result. One sync runs at a time.
+
+The automatic cadence is no longer hardcoded to 24 hours either — **Settings → General → Hardcover list sync interval** takes anything from 1 hour to 7 days, and applies on the next restart.
 
 ### Download client test fails with "connection refused"
 
@@ -107,6 +143,18 @@ The library scanner matches files to books using a fuzzy title + author heuristi
 - The author's root folder path hasn't been set.
 
 After fixing any of the above, go to **Settings → Import** and click **Scan Now**.
+
+Every file that misses is listed in the **Unmatched files** table after the scan, and since v1.31.0 each row carries the reason it missed rather than one blanket suggestion: the parsed author is not in your library (fix the file's tags or its folder name), the author matched but has no book waiting for a file (populate that author's catalogue and refresh), no title matched, or no title could be read from the file at all.
+
+### An audiobook will not attach, no matter how many times you scan
+
+Two causes, both fixed in v1.31.0, both of which produced exactly this symptom.
+
+**A folder holding both formats.** A scan claimed a book the moment any one file matched it, so a folder with `Title.epub` and `Title.m4b` attached one and left the other unmatched until you ran a second scan. Claims are per format now, so one pass attaches both. A PDF, TXT, RTF or CBZ sitting alongside audio is treated as an audiobook supplement (the companion booklet Audible-style releases ship) and is not attached as the ebook; the same file in a folder with no audio in it is an ebook as usual.
+
+**An Artist tag carrying a contributor list.** An m4b tagged `Álvaro Enrigue, Natasha Wimmer - translator, Gabriel Porras` could never reconcile: the tag overwrote the author your `Author/Title/` folders had already resolved correctly, and no author in your library matches a whole contributor list. Those files returned to Unmatched on every scan, forever. The tag is still preferred when it matches an author you have; when it matches nobody, the scan now falls back to the folder author, then to each credited name in the list.
+
+If you hit this before upgrading, the files are still on disk and untouched — run a scan on v1.31.0 and they attach.
 
 ### Scanner matched a file to the wrong book
 

@@ -14,8 +14,15 @@ OPDS ([Open Publication Distribution System](https://opds.io)) is the standard c
 | `/opds/recent`                | Most recently imported — great for "what's new" homepage on the reader |
 | `/opds/book/{id}`             | Single-book entry with format download links                      |
 | `/opds/book/{id}/file`        | The actual file stream (EPUB / MOBI / PDF)                        |
+| `/opds/images?url=…`          | Cover images, fetched once and cached on your instance             |
 
 The root feed links everything else — point your reader at `/opds/` and let it navigate.
+
+### Cover images
+
+Cover links in the feed point at `/opds/images` rather than at the metadata provider that supplied the cover, so your reader fetches every cover from your own instance. Bindery downloads each one once, caches it under `<dataDir>/image-cache/` for 30 days, and serves it from there. It is the same handler and the same cache the web UI uses through `/api/v1/images`, mounted a second time under `/opds` because that route wants a session cookie or the API key, while reading apps authenticate with HTTP Basic.
+
+Before v1.31.0 the feed handed out the provider's own URL, so every reader hot-linked their CDN directly. If you run Bindery as part of anything commercial, this is also what Hardcover's API rules require — see [third-party-data.md](https://github.com/vavallee/bindery/blob/main/docs/third-party-data.md).
 
 ## Authentication
 

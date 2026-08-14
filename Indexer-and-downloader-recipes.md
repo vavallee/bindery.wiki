@@ -149,9 +149,46 @@ Transmission's RPC endpoint is at `/transmission/rpc` by default. If you run Tra
 
 Deluge's Web UI uses a single password with no username, so Bindery does not ask for one. If you set a Label, make sure the Label plugin is enabled under Deluge → Preferences → Plugins, otherwise the label is silently ignored.
 
+### rTorrent / ruTorrent
+
+**Settings → Download clients → Add → rTorrent**.
+
+rTorrent speaks XML-RPC over two transports, and the **URL Base** field is what picks between them.
+
+**HTTP(S)** — the usual case, and how ruTorrent, Flood and every seedbox panel already expose rTorrent:
+
+| Field       | Value                                                                             |
+|-------------|-----------------------------------------------------------------------------------|
+| Host / Port | The web server in front of rTorrent, often the same one serving ruTorrent          |
+| URL Base    | The **full RPC path**, not a prefix. Usually `/RPC2`; many ruTorrent installs use `/plugins/rpc/rpc.php`. Blank means `/RPC2` |
+| Username    | HTTP basic auth on that endpoint, if your proxy requires it                        |
+| Password    | Same                                                                              |
+| Label       | Written to `d.custom1`, the label ruTorrent shows in its sidebar. Nothing needs to exist up front; rTorrent applies it itself |
+
+If **Test** says "does not look like an rTorrent XML-RPC endpoint", URL Base is pointing at the web UI rather than the RPC handler.
+
+**SCGI** — rTorrent's own listener, for a plain rTorrent with no web server in front of it. Put one of these in URL Base:
+
+| URL Base                            | Talks to                                                            |
+|-------------------------------------|---------------------------------------------------------------------|
+| `scgi://`                           | The `scgi_port` on the Host and Port you configured above            |
+| `scgi://127.0.0.1:5000`             | That explicit address, ignoring Host/Port                            |
+| `scgi:///var/run/rtorrent/rpc.sock` | That `scgi_local` unix socket — bind-mount it into the Bindery container |
+
+Host and Port are still required by the form even for the two spellings that ignore them. Put anything valid there and the socket path in URL Base.
+
+> **SCGI has no authentication and no TLS.** That is the protocol, not a Bindery limitation. Username, password and Use SSL are ignored on this transport, and the client form tells you so once you type an `scgi://` URL Base. Keep the listener on loopback or a unix socket — anything that can reach it can run arbitrary rTorrent commands.
+
+Two limits come from the protocol rather than from Bindery:
+
+- **Per-indexer seed ratios are ignored.** rTorrent has no per-torrent ratio limit over XML-RPC. Configure a ratio group in `.rtorrent.rc` instead.
+- **Removing a download with its data** deletes the files from Bindery's side, because rTorrent's `d.erase` deliberately leaves the payload on disk. That needs a path remap that resolves, and Bindery refuses to delete anything reached through a symlink or resolving to a mount root. If it cannot see the files it removes the torrent, leaves the data, and says why in the log.
+
+Seedbox installs almost always need a path remap. The **Test** button names the exact path it could not read.
+
 ### Pattern for path remapping
 
-Bindery, SABnzbd, and qBittorrent frequently run in separate containers with different mount paths. The typical problem: SABnzbd reports the download at `/data/complete/books/Dune/` but Bindery sees the same file at `/downloads/books/Dune/`.
+Bindery, SABnzbd, qBittorrent and rTorrent frequently run in separate containers with different mount paths. The typical problem: SABnzbd reports the download at `/data/complete/books/Dune/` but Bindery sees the same file at `/downloads/books/Dune/`.
 
 Bindery handles this with the **Remote Path Mappings** field on each download client:
 
