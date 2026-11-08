@@ -29,7 +29,7 @@ At this point the old secret is **immediately invalid** at the IdP — existing 
 
 #### Easiest path: the UI
 
-Go to **Settings → General → SSO / OIDC Providers**, open the provider, paste the new secret, and save. The UI fetches the full list and reposts it for you, so you can't accidentally drop other providers.
+The form under **Settings → General → Security → SSO / OIDC Providers** cannot edit a saved provider. **Remove** it, then **+ Add Provider** again with the same ID and the new secret; the callback URL stays the same. The form does not show `allowed_groups`, so if you set it, use the API path below instead.
 
 #### API path (read-modify-write the full array)
 
@@ -127,7 +127,7 @@ Append a new entry (with a **non-empty** `client_secret`) to the array from `GET
 
 ## Rotating the session signing secret (forces global logout)
 
-The **session signing secret** is separate from OIDC client secrets. Rotating it invalidates every active Bindery session immediately for all users — use this only for security incidents, not routine rotation.
+The **session signing secret** is separate from OIDC client secrets. One rotation keeps the previous secret valid, so existing sessions survive; rotating a second time invalidates every session signed with the old secret. For a security incident, rotate twice.
 
 **Settings → General → Security → Rotate session secret**, or:
 
@@ -136,7 +136,7 @@ curl -X POST http://bindery:8787/api/v1/auth/session-secret/rotate \
   -H "X-Api-Key: <admin-key>"
 ```
 
-**Expected result:** all users are logged out and must re-authenticate. OIDC users are redirected to their IdP login page; local-password users see the Bindery login form.
+**Expected result:** after the second rotation, all users are logged out and must sign in again.
 
 ---
 
@@ -147,9 +147,9 @@ curl -X POST http://bindery:8787/api/v1/auth/session-secret/rotate \
 | New logins fail with `invalid_client` after updating Bindery | Old secret still cached somewhere, or PUT body was malformed | Verify the update: `GET /api/v1/auth/oidc/providers` — check the provider's `client_id`. Re-PUT the full array with the correct secret. |
 | Some OIDC providers vanished after a rotation | You PUT a single-provider array — it replaced the whole list | Re-add them: `GET` the (now shortened) array, append the missing providers with their secrets, `PUT` the full array. Always read-modify-write. |
 | `invalid_client` immediately after IdP rotation | Bindery hasn't been updated yet (step 1 completed but not step 2) | Complete step 2 — update the secret in Bindery |
-| Session secret rotation logged everyone out | Expected — that's what it does | Warn users before rotating the session secret. It is not the same as rotating the OIDC client secret. |
+| Session secret rotation logged everyone out | Expected after the second rotation in a row | Warn users before rotating the session secret. It is not the same as rotating the OIDC client secret. |
 | Want to rotate secret without knowing the other providers' secrets | `client_secret` is not returned by GET | Repost the full array with empty secrets on the others — existing providers preserve their stored secret (see API scripting notes above) |
 | PUT with empty `client_secret` silently leaves old secret active | Secret-preservation semantics — empty string means "keep existing" | Pass the new secret value explicitly; don't pass `""` thinking it clears the field |
 | `400 Bad Request` when adding a new provider | New providers require a non-empty `client_secret` | Append the new provider (with a non-empty `client_secret`) to the array and `PUT` the full list — there is no separate create route |
 
-See also: [Troubleshooting — OIDC](Troubleshooting#oidc-v0240) | [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md#client-secret-storage)
+See also: [Troubleshooting: OIDC](Troubleshooting#oidc-v100) | [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md#client-secret-storage)

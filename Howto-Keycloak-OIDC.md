@@ -4,7 +4,7 @@ This guide configures Keycloak as an OIDC provider for Bindery. Users sign in vi
 
 **Prerequisites:**
 - Keycloak v21+ running with an existing realm
-- Bindery v0.24.0+
+- Bindery v1.0.0+
 - Admin access to the Keycloak admin console
 - `BINDERY_OIDC_REDIRECT_BASE_URL` set to your public Bindery URL
 
@@ -43,7 +43,7 @@ This guide configures Keycloak as an OIDC provider for Bindery. Users sign in vi
 
 ### 4. Add a groups mapper (optional but recommended)
 
-To pass group membership to Bindery so you can use `allowed_groups` / `allowed_admin_groups`:
+To pass group membership to Bindery so you can use `allowed_groups` and `BINDERY_OIDC_ADMIN_GROUP`:
 
 1. Go to the `bindery` client → **Client scopes** tab → click `bindery-dedicated`.
 2. Click **Add mapper → By configuration → Group Membership**.
@@ -67,22 +67,24 @@ Restart Bindery if adding for the first time.
 
 ### 6. Add the Keycloak provider in Bindery
 
-**Settings → Security → OIDC Providers → Add provider**, or:
+**Settings → General → Security → SSO / OIDC Providers → + Add Provider**, or:
 
 ```bash
-curl -X POST http://bindery:8787/api/v1/settings/auth/oidc/providers \
+curl -X PUT http://bindery:8787/api/v1/auth/oidc/providers \
   -H "X-Api-Key: <admin-key>" \
   -H "Content-Type: application/json" \
-  -d '{
+  -d '[{
     "id": "keycloak",
     "name": "Keycloak",
     "issuer": "https://keycloak.example.com/realms/myrealm",
     "client_id": "bindery",
     "client_secret": "<your-client-secret>",
-    "scopes": "openid email profile groups",
-    "allowed_groups": "/bindery-users"
-  }'
+    "scopes": ["openid", "email", "profile", "groups"],
+    "allowed_groups": ["/bindery-users"]
+  }]'
 ```
+
+`PUT` replaces the whole provider list, so include every provider you already have (read them with `GET /api/v1/auth/oidc/providers`). Secrets are never returned; leaving `client_secret` out of an existing entry keeps the stored one.
 
 The `issuer` must include the realm path — Keycloak's OIDC discovery endpoint is at `<issuer>/.well-known/openid-configuration`.
 
@@ -93,7 +95,7 @@ The `issuer` must include the realm path — Keycloak's OIDC discovery endpoint 
 1. Open a private window → `https://bindery.example.com/login` → click **Sign in with Keycloak**.
 2. Browser redirects to Keycloak → log in.
 3. Keycloak redirects back to Bindery → Bindery validates the ID token, maps the user by `(https://keycloak.example.com/realms/myrealm, <keycloak-user-uuid>)`, provisions the account.
-4. Confirm in **Settings → Users**.
+4. Confirm on the **Users** page.
 
 The Keycloak user UUID is the stable `sub` claim. Renaming the Keycloak username does not change the UUID, so no orphaned accounts are created.
 
@@ -106,8 +108,8 @@ The Keycloak user UUID is the stable `sub` claim. Renaming the Keycloak username
 | Bindery can't reach Keycloak discovery URL | Network/firewall blocking Bindery → Keycloak | Test: `curl https://keycloak.example.com/realms/myrealm/.well-known/openid-configuration` from inside the Bindery container |
 | `invalid_client` on callback | Client secret wrong or client not confidential | Re-copy the secret from Keycloak Credentials tab; confirm **Client authentication** is enabled |
 | `redirect_uri_mismatch` | Redirect URI not registered | Add `https://bindery.example.com/api/v1/auth/oidc/keycloak/callback` to **Valid redirect URIs** in Keycloak |
-| `issuer mismatch` in token validation | `issuer` in Bindery config doesn't match Keycloak realm URL | The issuer must be `https://keycloak.example.com/realms/<realm-name>` exactly — check the `iss` claim in the ID token with `BINDERY_LOG_LEVEL=debug` |
+| Provider shows **Discovery failed** (issuer mismatch) | `issuer` in Bindery config doesn't match Keycloak realm URL | The issuer must be `https://keycloak.example.com/realms/<realm-name>` exactly; the provider's **Test** button shows the issuer Keycloak publishes |
 | `allowed_groups` blocks all users | Groups not in token, or wrong format | Confirm the groups mapper is added to the client scope (step 4). Groups are `/`-prefixed: use `/bindery-users` not `bindery-users` |
-| Users outside `allowed_groups` can still log in | `allowed_groups` not saved to Bindery provider | Re-check the provider config via `GET /api/v1/settings/auth/oidc/providers/keycloak` |
+| Users outside `allowed_groups` can still log in | `allowed_groups` not saved to Bindery provider | Re-check the provider config with `GET /api/v1/auth/oidc/providers` and the API key (non-admin callers do not see `allowed_groups`) |
 
-See also: [Troubleshooting — OIDC](Troubleshooting#oidc-v0240) | [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md)
+See also: [Troubleshooting: OIDC](Troubleshooting#oidc-v100) | [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md)

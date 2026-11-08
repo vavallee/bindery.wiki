@@ -126,7 +126,7 @@ You can add as many indexers as you like. Searches run against all of them in pa
 
 Click **Authors** in the navigation, then **Add Author**.
 
-As you type a name, Bindery queries OpenLibrary in real time and shows matching results below the input. Select the correct author.
+As you type a name, Bindery queries your primary metadata provider (OpenLibrary by default) in real time and shows matching results below the input. Select the correct author.
 
 **Options at add time:**
 
@@ -137,7 +137,7 @@ As you type a name, Bindery queries OpenLibrary in real time and shows matching 
 | Quality profile | Default | Format preference order (EPUB / MOBI / AZW3 / PDF) and cutoff rules |
 | Metadata profile | Default | Language filter, popularity threshold, ISBN presence requirement |
 
-Click **Add Author**. Bindery fetches all their works from OpenLibrary in the background — typically 2–5 seconds. The author card shows a book count once the fetch completes.
+Click **Add Author**. Bindery fetches all their works from your primary metadata provider in the background: typically 2 to 5 seconds. The author card shows a book count once the fetch completes.
 
 ---
 
@@ -145,7 +145,7 @@ Click **Add Author**. Bindery fetches all their works from OpenLibrary in the ba
 
 Click **Wanted** in the navigation. Books that are monitored and have no file yet appear here.
 
-When you added the author with **Search on add** enabled, Bindery immediately fired searches for any wanted books. If any results scored above your quality profile's cutoff and no delay profile is holding them, they'll already be in the queue.
+When you added the author with **Search on add** enabled, Bindery immediately fired searches for any wanted books. If any results are in a format ticked in your quality profile and no delay profile is holding them, they'll already be in the queue.
 
 **Manual search:** Click the search icon on any row to open the interactive search for that book. Results are ranked by format quality, release tags (RETAIL / UNABRIDGED), year match, grab count, and size. Click **Grab** on the result you want. The button shows a spinner while the request is in flight and a ✓ on success.
 
@@ -157,7 +157,7 @@ Click **Queue** to see active downloads. Bindery overlays real-time SABnzbd or q
 
 When the download client marks the item complete, Bindery:
 1. Matches the download to the book by NZO/torrent ID.
-2. Moves (or copy+verifies+deletes across filesystems) the file to `/books/` using your naming template.
+2. Places the file in `/books/` using your naming template: with the default Import Mode (Auto) a hardlink when both paths share a filesystem, otherwise a copy, and Usenet downloads are moved.
 3. Marks the book as **Imported** and records the event in **History**.
 
 If anything goes wrong, the failure surfaces in **History** with the error detail inline.
@@ -169,7 +169,7 @@ If anything goes wrong, the failure surfaces in **History** with the error detai
 | Topic | Guide |
 |-------|-------|
 | Set up format preferences and cutoffs | [Quality profiles](Quality-profiles) |
-| Hold off grabbing for N hours to let better releases appear | [Delay profiles](Delay-profiles) |
+| Hold off grabbing for N minutes to let better releases appear | [Delay profiles](Delay-profiles) |
 | Score custom release tags (freeleech, RETAIL, etc.) | [Custom formats](Custom-formats) |
 | Send grab/import events to ntfy, Slack, Discord, or Home Assistant | [Notifications](Notifications) |
 | Put Bindery behind a reverse proxy with optional SSO | [Reverse proxy & SSO](Reverse-proxy-and-SSO) |
@@ -183,7 +183,7 @@ If anything goes wrong, the failure surfaces in **History** with the error detai
 ## Common first-run issues
 
 **Nothing appears on the Wanted page after adding an author.**
-The author's books may all be filtered out by the metadata profile — typically the default language filter (English) removes books whose OpenLibrary language field is empty or set to a different language. Open the author's detail page and check whether books show as "filtered." Adjust the metadata profile in **Settings → Profiles → Metadata** or pick a less strict profile when adding the author.
+The author's books may all be filtered out by the metadata profile: typically the default language filter (English) removes books whose OpenLibrary language field is empty or set to a different language. Open the author's detail page and check whether books show as "filtered." Adjust the metadata profile in **Settings → Metadata Profiles** or pick a less strict profile when adding the author.
 
 **Test button fails on the download client.**
 Check that the port and host are reachable from the Bindery container. If both containers are on the same Docker network you can use the container name as the host; otherwise use the host machine's IP. For SABnzbd, make sure the API key is copied from the Security section, not the NZB key.
@@ -192,4 +192,4 @@ Check that the port and host are reachable from the Bindery container. If both c
 The most common cause is a path mismatch between what the download client reports and what Bindery can see. If they're in separate containers mounted at different paths, set `BINDERY_DOWNLOAD_PATH_REMAP`. See [Troubleshooting](Troubleshooting) for the full diagnostic flow.
 
 **Grab button does nothing on the Wanted page.**
-No indexer returned a result that passed the quality-profile cutoff. Open the interactive search (search icon on the book row) to see raw results and their scores. If results appear there but aren't auto-grabbed, the cutoff is filtering them — lower the cutoff in **Settings → Profiles → Quality** or grab manually.
+No indexer returned a result that passed the quality-profile cutoff. Open the interactive search (search icon on the book row) to see raw results and their scores. If results appear there but aren't auto-grabbed, their format is probably not ticked in the author's quality profile: check **Settings → Quality Profiles**, or grab manually.

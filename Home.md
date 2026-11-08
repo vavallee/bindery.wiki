@@ -18,7 +18,7 @@ For installation and configuration reference, see [docs/DEPLOYMENT.md](https://g
 | | |
 |---|---|
 | **[Indexer and downloader recipes](Indexer-and-downloader-recipes)** | NZBGeek, DrunkenSlug, Prowlarr, Jackett, SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent / ruTorrent — connection tips and category IDs |
-| **[Prowlarr](Prowlarr)** | Wire Prowlarr-managed indexers into Bindery via Newznab / Torznab — no dedicated Prowlarr type needed |
+| **[Prowlarr](Prowlarr)** | Sync every Prowlarr indexer automatically, or add single endpoints as Newznab / Torznab |
 | **[Reverse proxy and SSO](Reverse-proxy-and-SSO)** | Traefik, Caddy, Nginx — with optional Authelia / Authentik authentication |
 | **[Calibre integration](Calibre-integration)** | Post-import sync via `calibredb`, drop-folder mode, and library import |
 | **[OPDS](OPDS)** | Browse and download your library from KOReader, Moon+ Reader, or any OPDS app |
@@ -51,7 +51,7 @@ Step-by-step walkthroughs for common tasks.
 
 | | |
 |---|---|
-| **[Migrate to multi-user mode](Howto-Migrate-to-multi-user)** | Backup, dry-run, and upgrade steps for migration 019 — a one-way door on SQLite |
+| **[Migrate to multi-user mode](Howto-Migrate-to-multi-user)** | Backup, dry-run, and upgrade steps for migration 025, a one-way door on SQLite |
 | **[Add a second user](Howto-Add-a-second-user)** | Create local, OIDC, and proxy-auth users; manage roles; delete users safely |
 | **[Recover admin access](Howto-Recover-admin-access)** | Regain admin when the last admin account is locked out, deleted, or forgotten |
 | **[Use CSRF tokens in scripts](Howto-CSRF-tokens)** | Add the CSRF preflight to session-cookie scripts, or migrate to API-key auth |
@@ -62,8 +62,8 @@ Step-by-step walkthroughs for common tasks.
 |---|---|
 | **[Troubleshooting](Troubleshooting)** | Permission denied, path remapping, import failures, missing books |
 | **[Quality profiles](Quality-profiles)** | Format preference order (EPUB / MOBI / AZW3 / PDF) and cutoff rules |
-| **[Delay profiles](Delay-profiles)** | Hold off grabbing for N hours to let better releases appear |
-| **[Custom formats](Custom-formats)** | Regex-based scoring for RETAIL, freeleech, edition tags |
+| **[Delay profiles](Delay-profiles)** | Hold off grabbing for N minutes to let better releases appear |
+| **[Custom formats](Custom-formats)** | Release title rules for RETAIL and edition tags (stored, not yet applied to ranking) |
 | **[Naming tokens](Naming-Tokens)** | Template tokens (`{Author}`, `{Title}`, `{ASIN}`, `{ext}`, …) and sanitisation rules |
 | **[Notifications](Notifications)** | Send grab/import/failure events to ntfy, Slack, Discord, Home Assistant |
 

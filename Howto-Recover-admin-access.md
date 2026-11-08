@@ -41,14 +41,7 @@ sqlite3 /config/bindery.db "UPDATE users SET role='admin' WHERE id=1;"
 
 ### Kubernetes
 
-```bash
-# Find the running pod
-kubectl get pods -l app=bindery
-
-# Exec in and update the DB
-kubectl exec bindery-0 -- \
-  sqlite3 /config/bindery.db "UPDATE users SET role='admin' WHERE id=1;"
-```
+The image is distroless (no shell, no `sqlite3`), so `kubectl exec` cannot run this. Scale Bindery to zero, run the `UPDATE` from a helper pod that mounts the `<release>-config` PVC (or copy the file out and back, as in [docs/upgrade-v1.md](https://github.com/vavallee/bindery/blob/main/docs/upgrade-v1.md#kubernetes)), then scale back up.
 
 Refresh your browser — the admin tabs should reappear immediately.
 
@@ -72,7 +65,7 @@ curl -X PUT http://bindery:8787/api/v1/auth/users/<id>/reset-password \
   -d '{"password": "new-password"}'
 ```
 
-The user logs in with the new password, then changes it in **Settings → My Account → Change password**.
+The user logs in with the new password, then changes it under **Settings → General → Security**.
 
 ### 3b — No admin exists (locked out entirely)
 
@@ -90,11 +83,11 @@ Reload the UI — with zero users, Bindery shows the initial setup wizard. API k
 
 ## Option 4 — Recover an API key
 
-Your API key is stored in the `users` table. If you need it without logging in:
+There is one API key per install, stored in the `settings` table. If you need it without logging in:
 
 ```bash
 sqlite3 /config/bindery.db \
-  "SELECT api_key FROM users WHERE username='<your-username>';"
+  "SELECT value FROM settings WHERE key='auth.api_key';"
 ```
 
 Use it as `X-Api-Key: <value>` in requests.
@@ -105,9 +98,9 @@ Use it as `X-Api-Key: <value>` in requests.
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| `sqlite3: command not found` in the Bindery container | distroless image — no shell or tools | Copy the DB out with `kubectl cp`, edit locally, copy back |
+| `sqlite3: command not found` in the Bindery container | distroless image, no shell or tools | Run `sqlite3` from the host or a helper pod that mounts the config volume (`kubectl cp` also needs `tar`, which the image lacks) |
 | Role update applied but UI still shows no admin tabs | Browser cached the old session | Log out and back in, or hard-refresh (`Ctrl+Shift+R`) |
-| All users have `role='user'` — how did this happen? | Possible: last admin was demoted via `PUT` or auto-provisioning reset the role | Apply Option 2 to restore admin, then audit `allowed_admin_groups` on OIDC providers |
+| All users have `role='user'`: how did this happen? | Possible: last admin was demoted via `PUT` or auto-provisioning reset the role | Apply Option 2 to restore admin, then check `BINDERY_OIDC_ADMIN_GROUP`: with it set, the IdP decides the role on every OIDC login |
 | `sqlite3` reports database is locked | Bindery has the DB open with WAL | The `UPDATE` is safe to run concurrently — SQLite WAL supports concurrent readers and one writer. If it still blocks, wait a few seconds and retry. |
 
 See also: [How to add a second user](Howto-Add-a-second-user) | [Troubleshooting](Troubleshooting) | [docs/troubleshooting-auth.md](https://github.com/vavallee/bindery/blob/main/docs/troubleshooting-auth.md)

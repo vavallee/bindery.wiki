@@ -4,7 +4,7 @@ This guide configures [Authentik](https://goauthentik.io/) as an OIDC provider f
 
 **Prerequisites:**
 - Authentik 2024.x+ running and reachable from Bindery
-- Bindery v0.24.0+
+- Bindery v1.0.0+
 - Authentik admin (akadmin or equivalent) access
 - A public URL where Bindery is reachable (e.g. behind a reverse proxy)
 
@@ -99,24 +99,26 @@ The token's `groups` claim will now be a list of group names. Match these in Bin
 
 ### 6. Add the provider in Bindery
 
-**Settings → Security → OIDC Providers → Add provider**, or via the API:
+**Settings → General → Security → SSO / OIDC Providers → + Add Provider**, or via the API:
 
 ```bash
-curl -X POST https://bindery.example.com/api/v1/settings/auth/oidc/providers \
+curl -X PUT https://bindery.example.com/api/v1/auth/oidc/providers \
   -H "X-Api-Key: <admin-key>" \
   -H "Content-Type: application/json" \
-  -d '{
+  -d '[{
     "id": "authentik",
     "name": "Authentik",
     "issuer": "https://auth.example.com/application/o/bindery/",
     "client_id": "<client-id-from-step-5>",
     "client_secret": "<client-secret-from-step-5>",
-    "scopes": "openid email profile",
-    "allowed_groups": ""
-  }'
+    "scopes": ["openid", "email", "profile"],
+    "allowed_groups": []
+  }]'
 ```
 
-> **Important — issuer URL gotcha:** Authentik uses **per-application** issuers, not a single Authentik-wide issuer. The `issuer` value must be `https://auth.example.com/application/o/<app-slug>/` — including the trailing slash and the app slug from step 3. The shorter `https://auth.example.com/` will appear to work (discovery succeeds) but token validation will fail with `issuer mismatch` because the `iss` claim in the ID token is the per-app URL.
+`PUT` replaces the whole provider list, so include every provider you already have (read them with `GET /api/v1/auth/oidc/providers`). Secrets are never returned; leaving `client_secret` out of an existing entry keeps the stored one.
+
+> **Important, issuer URL gotcha:** Authentik uses **per-application** issuers, not a single Authentik-wide issuer. The `issuer` value must be `https://auth.example.com/application/o/<app-slug>/`, including the trailing slash and the app slug from step 3. The shorter `https://auth.example.com/` fails at discovery: the provider shows **Discovery failed** in Settings, and its **Test** button reports the issuer Authentik actually publishes.
 
 > **Provider id gotcha:** The `id` field (`authentik` in the example) must match the segment in your redirect URI from step 2. If you registered `.../api/v1/auth/oidc/authentik/callback` in Authentik but use `id: "ak"` in Bindery, the callback URL Bindery sends to Authentik will be `.../api/v1/auth/oidc/ak/callback` and you'll get `redirect_uri_mismatch`.
 
@@ -127,7 +129,7 @@ curl -X POST https://bindery.example.com/api/v1/settings/auth/oidc/providers \
 1. Open a private/incognito window → `https://bindery.example.com/login` → click **Sign in with Authentik**.
 2. Browser redirects to Authentik → log in (or auto-login if you already have an Authentik session).
 3. Authentik redirects back to Bindery → Bindery validates the ID token, maps the user by `(https://auth.example.com/application/o/bindery/, <hashed-user-id>)`, and provisions a new local account.
-4. Confirm the new user in Bindery **Settings → Users**.
+4. Confirm on the **Users** page.
 
 If you used the `Based on the User's hashed ID` subject mode in step 2, renaming the user in Authentik will not orphan their Bindery account — the hashed ID is stable.
 
@@ -138,12 +140,12 @@ If you used the `Based on the User's hashed ID` subject mode in step 2, renaming
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | `Redirect URI Error` / `redirect_uri_mismatch` from Authentik on callback | The redirect URI Bindery sent doesn't match what's registered in the provider | First, verify Bindery actually has the env var set on the running pod — not just in your values file. On Kubernetes: `kubectl get deployment bindery -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}={.value}{"\n"}{end}' \| grep OIDC`. If empty, the values file you edited isn't the one ArgoCD/Helm is actually rendering. Once set, compare carefully: `BINDERY_OIDC_REDIRECT_BASE_URL` + `/api/v1/auth/oidc/<id>/callback` must equal the **strict** redirect URI in the Authentik provider. The `<id>` segment is the Bindery provider id from step 6, not the Authentik app slug. |
-| `issuer mismatch` after a successful Authentik login | `issuer` in Bindery config doesn't match the `iss` claim Authentik emits | Use the per-app issuer: `https://auth.example.com/application/o/<app-slug>/`. The trailing slash matters. Run `BINDERY_LOG_LEVEL=debug` to see the actual `iss` value Bindery received. |
-| Login button doesn't appear at all | Provider config not saved, or Bindery couldn't reach the issuer at startup | Check Bindery logs for `oidc: failed to initialise provider, skipping` — if present, Bindery hit an error doing OIDC discovery. Test from inside the container: `curl <issuer>/.well-known/openid-configuration`. |
-| `unknown oidc provider "authentik"` after a restart | Provider is in the DB but never made it into Bindery's in-memory manager — discovery failed during startup and was silently dropped. Most often a transient race when Bindery comes up before/at the same time as the IdP, or before the pod's network stack is ready. Tracked at [#461](https://github.com/vavallee/bindery/issues/461). | Logs show: `oidc: failed to initialise provider, skipping  id=<id>  error=oidc discovery for "...": ... context canceled`. Recovery: `kubectl rollout restart deployment/bindery` once the IdP is reachable. To reduce recurrence, ensure Bindery's pod starts after the IdP is healthy. See [Howto: Recover broken OIDC](Howto-Recover-broken-OIDC). |
+| `issuer mismatch` after a successful Authentik login | `issuer` in Bindery config doesn't match the `iss` claim Authentik emits | Use the per-app issuer: `https://auth.example.com/application/o/<app-slug>/`. The trailing slash matters. The **Test** button on the provider shows the issuer Authentik publishes. |
+| Login button doesn't appear at all | Provider config not saved, or Bindery couldn't reach the issuer at startup | Check Bindery logs for `oidc: failed to initialise provider`: if present, Bindery hit an error doing OIDC discovery. Test from inside the container: `curl <issuer>/.well-known/openid-configuration`. |
+| Login button shows, but login fails after a restart | Discovery failed at startup, usually because Bindery came up before the IdP ([#461](https://github.com/vavallee/bindery/issues/461)) | Logs show `oidc: failed to initialise provider`. Bindery retries discovery on the next login attempt (at most every 30 seconds) and logs `oidc: provider recovered via on-demand re-discovery`, so a restart is no longer needed once the IdP is reachable. See [Howto: Recover broken OIDC](Howto-Recover-broken-OIDC). |
 | `invalid_client` from Authentik on callback | Client secret in Bindery doesn't match what Authentik has, or the provider was set to Public client type | Re-copy the secret from **Providers → Bindery** in Authentik. Confirm **Client type** is `Confidential`. |
-| `allowed_groups` blocks all users | Groups not in the ID token | Authentik's default scopes don't include groups. Add the property mapping from step 4 and add it to the provider's Scopes list. Verify with `BINDERY_LOG_LEVEL=debug` that the `groups` claim is present in the decoded token. |
+| `allowed_groups` blocks all users | Groups not in the ID token | Authentik's default scopes don't include groups. Add the property mapping from step 4 and add it to the provider's Scopes list. A rejected login logs `oidc: login rejected by AllowedGroups policy`. |
 | Browser loops between Bindery login and Authentik | `BINDERY_OIDC_REDIRECT_BASE_URL` not set behind a proxy | Set the env var to the public URL your proxy exposes. Restart Bindery. |
-| First login works, but later restarts of Bindery break it | Authentik is unreachable during Bindery startup; provider is silently skipped on `Reload()` | Make Authentik a startup dependency (initContainer waiting on the discovery URL), or just restart Bindery after Authentik is up. |
+| First login works, but later restarts of Bindery break it | Authentik is unreachable during Bindery startup | Bindery retries discovery on the next login once Authentik is up; making Authentik a startup dependency avoids the first failure. |
 
-See also: [Troubleshooting — OIDC](Troubleshooting#oidc-v0240) | [Howto: Recover broken OIDC](Howto-Recover-broken-OIDC) | [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md)
+See also: [Troubleshooting: OIDC](Troubleshooting#oidc-v100) | [Howto: Recover broken OIDC](Howto-Recover-broken-OIDC) | [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md)

@@ -16,12 +16,12 @@ docker logs bindery 2>&1 | grep -E "trusted proxies|auth mode|proxy"
 kubectl logs deployment/bindery | grep -E "trusted proxies|auth mode|proxy"
 ```
 
-**Expected output:**
+**Expected output** (once the mode is `proxy`):
 ```
-trusted proxies: [172.20.0.0/16]
+{"level":"INFO","msg":"proxy auth mode: trusted proxies","cidrs":["172.20.0.0/16"]}
 ```
 
-**If you see `proxy mode requires BINDERY_TRUSTED_PROXY` and Bindery exited:** the env var is empty. Add `BINDERY_TRUSTED_PROXY` to your container/pod config and restart.
+**If you see `proxy auth mode is active but BINDERY_TRUSTED_PROXY is empty` and Bindery exited:** the env var is empty. Add `BINDERY_TRUSTED_PROXY` to your container/pod config and restart.
 
 **If you see no proxy-related log lines:** Bindery may not be in proxy mode yet. Check the current auth mode:
 
@@ -59,7 +59,7 @@ docker logs -f bindery 2>&1 | grep -i "proxy\|header\|remote-user\|x-forwarded"
 ```
 
 **What you're looking for:**
-- The log should show the identity header being read (e.g. `proxy auth header: Remote-User = alice`)
+- Bindery does not log the header value. A request from an untrusted address logs `proxy auth: identity header from untrusted source, rejecting`; otherwise a `401` means the header was missing or empty
 - If the header is absent or empty, the proxy isn't forwarding it — see Step 3
 
 **Reset log level when done:**
@@ -123,9 +123,9 @@ Bindery checks that the request arrives from a trusted proxy IP. If the source I
 
 ### Find the actual source IP
 
-Enable debug logging (Step 2) and look for a line like:
+Look for this warning; its `peer` is the address Bindery sees:
 ```
-remote addr: 172.20.0.5 — not in trusted proxies [172.20.0.0/24]
+{"level":"WARN","msg":"proxy auth: identity header from untrusted source, rejecting","header":"Remote-User","peer":"172.20.0.5"}
 ```
 
 The CIDR must cover the IP Bindery sees as the request source — this is the **Traefik/Caddy/nginx container IP**, not your browser IP.
@@ -207,9 +207,9 @@ docker logs bindery 2>&1 | head -20
 curl -s http://bindery:8787/api/v1/auth/status | jq .
 
 # Trusted proxy env var as seen by Bindery (from startup log)
-docker logs bindery 2>&1 | grep "trusted proxies"
+docker logs bindery 2>&1 | grep "proxy auth"
 ```
 
 Then open an issue at [github.com/vavallee/bindery/issues](https://github.com/vavallee/bindery/issues) with the above output and your proxy config (redact any secrets).
 
-See also: [Troubleshooting — Proxy SSO](Troubleshooting#proxy-sso-v0230) | [docs/auth-proxy.md](https://github.com/vavallee/bindery/blob/main/docs/auth-proxy.md)
+See also: [Troubleshooting: Proxy SSO](Troubleshooting#proxy-sso-v100) | [docs/auth-proxy.md](https://github.com/vavallee/bindery/blob/main/docs/auth-proxy.md)

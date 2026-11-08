@@ -6,7 +6,7 @@ GitHub does not expose a native OIDC discovery endpoint, so Bindery uses [Dex](h
 
 **Prerequisites:**
 - Dex v2.37+ running and reachable from Bindery and from users' browsers
-- Bindery v0.24.0+
+- Bindery v1.0.0+
 - A GitHub account to register an OAuth App
 
 ---
@@ -77,21 +77,23 @@ Restart Bindery if adding for the first time.
 
 ### 4. Add the Dex provider in Bindery
 
-**Settings → Security → OIDC Providers → Add provider**, or:
+**Settings → General → Security → SSO / OIDC Providers → + Add Provider**, or:
 
 ```bash
-curl -X POST http://bindery:8787/api/v1/settings/auth/oidc/providers \
+curl -X PUT http://bindery:8787/api/v1/auth/oidc/providers \
   -H "X-Api-Key: <admin-key>" \
   -H "Content-Type: application/json" \
-  -d '{
+  -d '[{
     "id": "github",
     "name": "GitHub",
     "issuer": "https://dex.example.com",
     "client_id": "bindery",
     "client_secret": "<dex-client-secret>",
-    "scopes": "openid email profile"
-  }'
+    "scopes": ["openid", "email", "profile"]
+  }]'
 ```
+
+`PUT` replaces the whole provider list, so include every provider you already have (read them with `GET /api/v1/auth/oidc/providers`). Secrets are never returned; leaving `client_secret` out of an existing entry keeps the stored one.
 
 Note: `client_id` and `client_secret` here are the **Dex** static client credentials, not the GitHub OAuth App credentials. The GitHub credentials live only in Dex's config.
 
@@ -102,7 +104,7 @@ Note: `client_id` and `client_secret` here are the **Dex** static client credent
 1. Open a private window → `https://bindery.example.com/login` → click **Sign in with GitHub**.
 2. Browser goes to Dex (`dex.example.com`) → Dex redirects to GitHub → you authorize → GitHub sends code to Dex → Dex exchanges it → Dex issues an ID token to Bindery.
 3. Bindery maps the user by `(https://dex.example.com, <dex-sub>)`. Dex's `sub` for GitHub users is the numeric GitHub user ID — stable even if the GitHub username changes.
-4. Bindery provisions the user account and logs you in. Check **Settings → Users** to confirm.
+4. Bindery provisions the user account and logs you in. Check the **Users** page to confirm.
 
 ---
 
@@ -132,4 +134,4 @@ Users outside the org/team get a Dex error before Bindery is reached.
 | User can log in but gets a different Bindery account after a GitHub username change | Using `preferred_username` (mutable) as identity | Dex uses the numeric GitHub user ID as `sub` — this should not happen. If it does, check whether you've overridden the claims mapping in Dex |
 | Org restriction not working — non-members can log in | `orgs` block missing or Dex not reloaded | Confirm the `orgs` block in Dex config and restart Dex |
 
-See also: [Troubleshooting — OIDC](Troubleshooting#oidc-v0240) | [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md)
+See also: [Troubleshooting: OIDC](Troubleshooting#oidc-v100) | [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md)

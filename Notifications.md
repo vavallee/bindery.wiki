@@ -6,20 +6,22 @@ Bindery fires a webhook when something interesting happens: a release is grabbed
 
 | Event            | Triggered when…                                                                              |
 |------------------|----------------------------------------------------------------------------------------------|
-| `grabbed`        | A release was sent to SABnzbd or qBittorrent                                                 |
+| `grabbed`        | A release was sent to a download client                                                      |
 | `bookImported`   | A downloaded file was successfully moved/renamed into the library                            |
 | `upgrade`        | An already-imported book was replaced with a higher-ranked format                            |
 | `downloadFailed` | The download client reported a terminal failure                                              |
-| `health`         | A background health check flipped to unhealthy (indexer unreachable, disk full, etc.)        |
+| `health`         | A download client or indexer health check turned unhealthy                                   |
+| `bookAnnounced`  | A refresh or a scheduled discovery run found new books for an author you already have        |
+| `requestCreated` | A requester asked for a book or an author                                                    |
 
-Each notification row has a flag per event (`onGrab`, `onImport`, `onUpgrade`, `onFailure`, `onHealth`), so one webhook endpoint can be subscribed to any subset.
+Each notification row has a flag per event (`onGrab`, `onImport`, `onUpgrade`, `onFailure`, `onHealth`, `onBookAnnounced`, `onRequestCreated`), so one webhook endpoint can be subscribed to any subset.
 
 ## Payload shape
 
-All notifications POST a JSON body. The minimum shape is:
+All notifications POST a JSON body. Every payload carries `eventType`, `title` (what happened) and `message` (the subject):
 
 ```json
-{ "eventType": "grabbed", "message": "…" }
+{ "eventType": "grabbed", "title": "Release Grabbed", "message": "…" }
 ```
 
 Per-event payloads include the relevant book / release context. A `grabbed` event, for example, also includes the book title, author, release title, and indexer name. The easiest way to see the exact shape for your version is to create a notification pointing at a request-bin (`https://webhook.site/`) and fire the **Test** button in the UI.
@@ -27,7 +29,7 @@ Per-event payloads include the relevant book / release context. A `grabbed` even
 The request always uses:
 
 - `Content-Type: application/json`
-- `User-Agent: Bindery/1.0`
+- `User-Agent: bindery/<version> (<os>; <contact>)`
 - HTTP method — configurable per notification (defaults to `POST`)
 - Any headers you add as the `Headers` JSON object (e.g. `{"Authorization":"Bearer xyz"}`)
 
@@ -37,9 +39,9 @@ Responses in the `2xx` range are treated as success. Anything else is logged as 
 
 ### ntfy
 
-ntfy accepts the Bindery JSON body directly — just POST to your topic URL.
+Set the URL to the ntfy server root and put the topic in the ntfy topic field. Bindery then posts to the root with the topic in the body, which ntfy renders natively. Posting the JSON straight to a topic URL makes ntfy show the raw JSON.
 
-- **URL**: `https://ntfy.sh/your-topic` (or self-hosted)
+- **URL**: `https://ntfy.sh` (or self-hosted)
 - **Method**: `POST`
 - **Headers**: `{"Title":"Bindery","Priority":"default","Tags":"books"}`
 
@@ -77,7 +79,7 @@ Apprise runs as a tiny HTTP service and speaks to ~100 providers (Telegram, Goti
 - **Method**: `POST`
 - **Headers**: `{}`
 
-Apprise expects `{"title":"…","body":"…","type":"info"}`. Like Slack/Discord, you'll want a thin shim between Bindery and Apprise — or raise [#95](https://github.com/vavallee/bindery/issues/95) if you'd like a built-in Apprise adapter.
+Apprise works directly: for a `/notify` URL Bindery adds `title` and `body` and leaves out the `format` key Apprise reserves (the format is still sent as `mediaFormat`).
 
 ## SSRF guardrails
 
@@ -94,7 +96,7 @@ If your ntfy / Home Assistant / Apprise instance is on the same LAN, flip to LAN
 BINDERY_NOTIFICATIONS_ALLOW_PRIVATE=1
 ```
 
-The flag only loosens notifications — indexer and download-client URLs already default to LAN policy since homelabs almost always put Sonarr-adjacent services on RFC1918 space.
+The flag only loosens notifications. Indexer and download client URLs already allow LAN and loopback addresses, since homelabs almost always put Sonarr-adjacent services on RFC1918 space.
 
 See [Security](Security) for the full SSRF story.
 

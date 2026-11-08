@@ -1,6 +1,6 @@
 # Indexer and downloader recipes
 
-Bindery speaks the Newznab + Torznab APIs for search, and the SABnzbd, NZBGet, qBittorrent, Transmission, and Deluge APIs for downloads. It does not implement direct clients for specific indexer sites — everything goes through the standard protocols, so anything that exposes a Newznab or Torznab endpoint will work.
+Bindery speaks the Newznab + Torznab APIs for search, and the SABnzbd, NZBGet, qBittorrent, Transmission, Deluge and rTorrent APIs for downloads. It does not implement direct clients for specific indexer sites: everything goes through the standard protocols, so anything that exposes a Newznab or Torznab endpoint will work.
 
 ## Indexers
 
@@ -38,7 +38,7 @@ Every Newznab site exposes a capability document at `${URL}/api?t=caps&apikey=${
 
 ### Prowlarr
 
-Bindery does **not** have a dedicated Prowlarr integration — Prowlarr publishes each indexer as a standalone Newznab/Torznab endpoint, so you wire them into Bindery as Newznab / Torznab indexers.
+Bindery can sync every Prowlarr indexer automatically: add your Prowlarr instance under **Settings → Indexers → Prowlarr**. You can still add a single Prowlarr endpoint as a plain Newznab or Torznab indexer.
 
 See [Prowlarr](Prowlarr) for the full walkthrough, including the per-indexer URLs that Prowlarr generates and the API-key format.
 
@@ -55,7 +55,7 @@ One Bindery indexer per Jackett-managed tracker. This gets repetitive fast; most
 
 ## Download clients
 
-Bindery supports SABnzbd, NZBGet, qBittorrent, Transmission, and Deluge. All five clients expose a **Use SSL** toggle (for HTTPS) and a **URL Base** field (for reverse-proxy subpaths). Both are configured under **Settings → Download Clients → Edit**.
+Bindery supports SABnzbd, NZBGet, qBittorrent, Transmission, Deluge and rTorrent. All six clients expose a **Use SSL** toggle (for HTTPS) and a **URL Base** field (for reverse-proxy subpaths). Both are configured under **Settings → Download Clients → Edit**.
 
 ### Reverse-proxy subpaths (URL Base)
 
@@ -69,7 +69,7 @@ Accepted formats — all of the following resolve to `/qbit`:
 
 Leave the field empty if the client is accessed directly at `host:port` with no subpath.
 
-Bindery supports SABnzbd for Usenet and qBittorrent for torrents. Both clients run alongside Bindery in the typical homelab stack.
+The **Host** field takes a host name or IP only. Put the port in **Port**; a Host such as `192.168.1.x:8080` is rejected.
 
 ### SABnzbd
 
@@ -77,7 +77,7 @@ Bindery supports SABnzbd for Usenet and qBittorrent for torrents. Both clients r
 
 | Field       | Value                                                                             |
 |-------------|-----------------------------------------------------------------------------------|
-| Host        | `sabnzbd`  (docker service name) or `http://192.168.1.x:8080`                     |
+| Host        | `sabnzbd`  (docker service name) or `192.168.1.x`                                 |
 | Port        | `8080`                                                                            |
 | API Key     | SABnzbd → Config → General → API Key                                              |
 | Category    | `books` (create it in SABnzbd → Config → Categories and point it at the Bindery download dir) |
@@ -98,7 +98,7 @@ Then set the SABnzbd `books` category folder to `/downloads/books` and the Binde
 
 | Field       | Value                                                                             |
 |-------------|-----------------------------------------------------------------------------------|
-| Host        | `qbittorrent`  (docker service name) or `http://192.168.1.x:8090`                 |
+| Host        | `qbittorrent`  (docker service name) or `192.168.1.x`                             |
 | Port        | `8090` (qBit's WebUI port — **not** the BitTorrent listener)                      |
 | Username    | qBit WebUI user                                                                   |
 | Password    | qBit WebUI password                                                               |
@@ -106,13 +106,15 @@ Then set the SABnzbd `books` category folder to `/downloads/books` and the Binde
 
 qBittorrent's category tags are how Bindery distinguishes its downloads from Radarr / Sonarr torrents sharing the same client. Make sure the category name matches exactly on both sides.
 
+If qBittorrent sits behind a reverse proxy that asks for HTTP basic auth first (common on seedboxes), expand **Proxy login (optional)** on the client form and fill in the proxy username and password. They are sent on every request to the scheme and host you configured, separately from the qBittorrent login.
+
 ### NZBGet
 
 **Settings → Download clients → Add → NZBGet**:
 
 | Field       | Value                                                                             |
 |-------------|-----------------------------------------------------------------------------------|
-| Host        | `nzbget`  (docker service name) or `http://192.168.1.x:6789`                      |
+| Host        | `nzbget`  (docker service name) or `192.168.1.x`                                  |
 | Port        | `6789`                                                                            |
 | Username    | NZBGet username (default: `nzbget`)                                               |
 | Password    | NZBGet password (default: `tegbzn6789`)                                           |
@@ -127,14 +129,14 @@ Bindery uses the NZBGet JSON-RPC API at `/jsonrpc`. If NZBGet is behind a revers
 
 | Field       | Value                                                                             |
 |-------------|-----------------------------------------------------------------------------------|
-| Host        | `transmission`  (docker service name) or `http://192.168.1.x:9091`               |
+| Host        | `transmission`  (docker service name) or `192.168.1.x`                           |
 | Port        | `9091`                                                                            |
 | Username    | Transmission RPC username (blank if auth disabled)                                |
 | Password    | Transmission RPC password (blank if auth disabled)                                |
-| URL Base    | `/transmission` if behind a proxy; empty for direct access                        |
-| Category    | Used as the download directory label — Bindery prefixes the download path with this value when reporting completed downloads |
+| URL Base    | Only a reverse proxy prefix in front of Transmission (e.g. `/seedbox`); empty for direct access |
+| Download Directory | Optional absolute path, e.g. `/downloads/books`. Sent as the download directory of each grab and used to pick out Bindery's torrents. Leave blank for Transmission's default folder |
 
-Transmission's RPC endpoint is at `/transmission/rpc` by default. If you run Transmission behind a reverse proxy that strips the `/transmission` prefix, set **URL Base** to match your proxy configuration.
+Bindery always appends `/transmission/rpc` to Host, Port and URL Base, so do not put `/transmission` in URL Base. The audiobook directory works the same way for audiobook grabs when it is an absolute path; otherwise audiobooks go to the ebook directory.
 
 ### Deluge
 
@@ -142,12 +144,12 @@ Transmission's RPC endpoint is at `/transmission/rpc` by default. If you run Tra
 
 | Field       | Value                                                                             |
 |-------------|-----------------------------------------------------------------------------------|
-| Host        | `deluge`  (docker service name) or `http://192.168.1.x:8112`                      |
+| Host        | `deluge`  (docker service name) or `192.168.1.x`                                  |
 | Port        | `8112` (Deluge Web UI port)                                                       |
 | Password    | Deluge Web UI password                                                            |
 | Label       | `books` (optional — requires the **Label** plugin enabled in Deluge)              |
 
-Deluge's Web UI uses a single password with no username, so Bindery does not ask for one. If you set a Label, make sure the Label plugin is enabled under Deluge → Preferences → Plugins, otherwise the label is silently ignored.
+Deluge's Web UI uses a single password with no username, so Bindery does not ask for one. If you set a Label, it must already exist in Deluge and the Label plugin must be enabled under Deluge → Preferences → Plugins. If the label cannot be applied the torrent is still added and Bindery logs a warning.
 
 ### rTorrent / ruTorrent
 
@@ -190,20 +192,13 @@ Seedbox installs almost always need a path remap. The **Test** button names the 
 
 Bindery, SABnzbd, qBittorrent and rTorrent frequently run in separate containers with different mount paths. The typical problem: SABnzbd reports the download at `/data/complete/books/Dune/` but Bindery sees the same file at `/downloads/books/Dune/`.
 
-Bindery handles this with the **Remote Path Mappings** field on each download client:
-
-| Field              | Example                                                      |
-|--------------------|--------------------------------------------------------------|
-| Remote Path        | `/data/complete`  (what the download client reports)         |
-| Local Path         | `/downloads`      (what Bindery sees on its own filesystem)  |
-
-Add one mapping per differing prefix. The same pattern you're used to from Sonarr/Radarr.
+Bindery handles this with the **Download client path remap** field on each download client: the client's path, a colon, then Bindery's, for example `/data/complete:/downloads`. Separate several pairs with commas. `BINDERY_DOWNLOAD_PATH_REMAP` takes the same syntax for every client at once, and **Diagnose** on the client checks the mapping end to end.
 
 ## SSRF guardrails
 
-Indexer and download-client URLs are validated with the **LAN policy** (`internal/httpsec.PolicyLAN`) — RFC1918 is allowed by default, because homelab is the default deployment shape. Loopback, link-local, and cloud-metadata endpoints are still blocked.
+Indexer, Prowlarr and download client URLs you type in are validated with the **service policy** (`internal/httpsec.PolicyService`): RFC1918 and loopback are allowed, because homelab is the default deployment shape. Link-local (unless `BINDERY_ALLOW_LINK_LOCAL_SERVICES=1`) and cloud-metadata endpoints are blocked.
 
-If you need to reach loopback (e.g. SABnzbd bound to `127.0.0.1` on the same host as Bindery), run both on the same host's network namespace (`network_mode: host` in Docker, or `hostNetwork: true` in Kubernetes) so that Bindery's "local" and SABnzbd's "local" are the same interface.
+Inside a container, `127.0.0.1` is the container itself. To reach a client bound to the host's loopback, use host networking (`network_mode: host` in Docker, or `hostNetwork: true` in Kubernetes) or the service name.
 
 See [Security](Security) for the full SSRF policy matrix.
 
@@ -214,7 +209,7 @@ See [Security](Security) for the full SSRF policy matrix.
 | Symptom                                | Likely cause                                                 | Fix                                                           |
 |----------------------------------------|--------------------------------------------------------------|---------------------------------------------------------------|
 | `401 Unauthorized` on test             | API key wrong or disabled                                    | Regenerate on the indexer site, paste into Bindery            |
-| `404` on test                          | URL has trailing `/api/` doubled, or path is wrong           | Drop the trailing `/api`; Bindery appends it                  |
+| `404` on test                          | The path is wrong                                            | Bindery adds `/api` when it is missing, so a URL with or without it works; check the rest of the path |
 | `category not supported`               | Indexer doesn't publish `7020`/`3030`                        | Check the `caps` XML; remove the unsupported category         |
 | `url not allowed: points to metadata endpoint` | You pasted `169.254.169.254` or `metadata.google.internal` by accident | Use the real indexer URL                                      |
 | `connection refused`                   | Indexer container isn't up, or the docker network is wrong   | `docker compose ps`; check `docker network inspect`           |

@@ -47,7 +47,7 @@ The `plugin` mode is the recommended approach for Kubernetes deployments where B
    /media/BOOKS/                         Calibre metadata.db
 ```
 
-Both containers must mount the same book library volume. Bindery moves the file first, then tells Calibre where it landed via HTTP. A Calibre failure cannot orphan a downloaded book.
+In push mode Calibre must see the library, at the same path or through **Push path remap**. Pull mode (Bridge 0.8.0 or later) needs no shared volume: the plugin downloads books from Bindery. Bindery moves the file first, then tells Calibre where it landed via HTTP. A Calibre failure cannot orphan a downloaded book.
 
 ### Step 1 — Install the Bindery Bridge plugin
 
@@ -89,7 +89,7 @@ Open **Calibre → Preferences → Plugins → User plugins → Bindery Bridge �
 |---------|-------------------|-------|
 | **Listen port** | `8099` | Any free port works |
 | **Bind host** | `0.0.0.0` | Required for cross-pod access; `127.0.0.1` only works on bare-metal |
-| **API key** | (generate one) | Click **Generate** in Bindery → Settings → Calibre, or run `openssl rand -hex 32` |
+| **API key** | (generate one) | Run `openssl rand -hex 32` and paste the same value here and in Bindery |
 
 After saving, the dialog restarts the HTTP server in-place — no Calibre restart needed.
 
@@ -120,7 +120,7 @@ In Bindery: **Settings → Calibre**:
 | **Mode** | `plugin` |
 | **Library path** | Path to the Calibre library root inside Bindery's container (e.g. `/media/BOOKS`) |
 | **Plugin URL** | `http://calibre.<namespace>.svc.cluster.local:8099` |
-| **Plugin API key** | The key you set in Step 2 — paste it here, or click **Generate** to create a new one |
+| **Plugin API key** | The key you set in Step 2, pasted here |
 
 Click **Test connection** — it calls `GET /v1/health` and returns the plugin version and Calibre version on success.
 
@@ -130,16 +130,16 @@ Click **Test connection** — it calls `GET /v1/health` and returns the plugin v
 |----------|------------------|
 | Plugin returns `201` | Calibre book id stored on the Bindery book row |
 | Plugin returns `409` (duplicate) | Existing Calibre id recorded; no error |
-| Plugin returns `503` (library swap) | Retried once after 1 s; failure logged if still 503 |
-| Plugin unreachable / timeout | Import is **not** rolled back — the book is in the library. Failure logged. Re-trigger via **Settings → Calibre → Test** or wait for next auto-import |
+| Plugin returns `503` (library swap) | Retried with backoff for about 30 s; failure logged if still 503 |
+| Plugin unreachable / timeout | Import is **not** rolled back: the book is in the library. Failure logged. The book waits in the delivery queue and goes out once Calibre answers; use **Retry failed** for errored deliveries |
 
-See [docs/CALIBRE-PLUGIN.md](https://github.com/vavallee/bindery/blob/main/docs/CALIBRE-PLUGIN.md) for the complete plugin setup reference.
+See [docs/Calibre-Integration-Wiki.md](https://github.com/vavallee/bindery/blob/main/docs/Calibre-Integration-Wiki.md) for the complete plugin setup reference.
 
 ---
 
 ## Library import
 
-If you already have a Calibre library and want Bindery to adopt it, point Bindery at the library via **Settings → Library → Import from Calibre**. Bindery will:
+If you already have a Calibre library and want Bindery to adopt it, point Bindery at the library via **Settings → Calibre → Library import**, then **Import library**. Bindery will:
 
 1. Read Calibre's `metadata.db`.
 2. For each book, resolve the author + title against Bindery's metadata providers (OpenLibrary / Google Books / Hardcover).
@@ -171,7 +171,7 @@ Current workaround:
 2. Point the ingest destination at the **CWA watch folder**, not Bindery's own scan root, so the imported file lands where the external tool manages it rather than where Bindery re-scans it.
 
 > [!NOTE]
-> This is a **current workaround**, not a fix. Proper dedup and a clean separation of ingest source vs. destination are tracked in [#940](https://github.com/vavallee/bindery/issues/940) / [#941](https://github.com/vavallee/bindery/issues/941) and have **not** shipped yet.
+> The canonical dedup key ([#940](https://github.com/vavallee/bindery/issues/940)) and the post-import drop folder ([#941](https://github.com/vavallee/bindery/issues/941)) shipped in v1.17.0.
 
 ---
 
@@ -192,10 +192,10 @@ Do you run Calibre?
 
 - **No metadata sync-back** — if you edit cover/title/author in Calibre, Bindery doesn't notice. Re-run the library import to refresh.
 - **No format conversion** — Bindery doesn't invoke `ebook-convert`. Whatever format the indexer served is what ends up in both libraries.
-- **Shared volume required for plugin mode** — both Bindery and Calibre must mount the same library path. Bindery moves the file first; the plugin path it POSTs must resolve inside the Calibre container.
+- **Shared volume for push mode**: in push mode the path Bindery POSTs must resolve inside the Calibre container (directly or through Push path remap). Pull mode needs no shared volume.
 
 ## See also
 
-- [docs/CALIBRE-PLUGIN.md](https://github.com/vavallee/bindery/blob/main/docs/CALIBRE-PLUGIN.md) — full plugin reference and HTTP API spec
+- [docs/Calibre-Integration-Wiki.md](https://github.com/vavallee/bindery/blob/main/docs/Calibre-Integration-Wiki.md): full plugin reference
 - [bindery-plugins repo](https://github.com/vavallee/bindery-plugins) — plugin source, releases, and protocol docs
 - [Troubleshooting](Troubleshooting) — permission issues when Bindery and Calibre run under different UIDs

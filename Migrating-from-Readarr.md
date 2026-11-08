@@ -10,27 +10,27 @@ The import is designed to be safe and non-destructive — it never modifies your
 
 | Section | What carries over | Notes |
 |---------|------------------|-------|
-| **Authors** | Name, monitored state | Re-resolved via OpenLibrary — Goodreads IDs are not used (bookinfo.club is gone) |
+| **Authors** | Name, monitored state | Re-resolved through your primary metadata provider (OpenLibrary by default); Goodreads IDs are not used (bookinfo.club is gone) |
 | **Indexers** | Name, URL, API key, categories, enabled state | Newznab and Torznab only; other Readarr indexer types are skipped |
-| **Download clients** | Name, host, port, API key/password, SSL, enabled state | SABnzbd and qBittorrent only |
+| **Download clients** | Name, host, port, API key/password, SSL, enabled state | SABnzbd, NZBGet, qBittorrent, Transmission, Deluge and rTorrent; other types are listed as failed |
 | **Blocklist** | Release title, reason | Handles both `Blocklist` and `Blacklist` table names across Readarr versions |
 
 ## What does not migrate
 
 - **Book history and grab history** — Readarr's history is tied to its internal IDs, which don't map to OpenLibrary
-- **Quality profiles** — Bindery's format-preference model is different; recreate them in Settings → Profiles → Quality
-- **Delay profiles** — Same; recreate in Settings → Profiles → Delay
-- **Custom formats** — Bindery's custom format syntax differs from Readarr's; recreate in Settings → Custom Formats
+- **Quality profiles**: Bindery's format-preference model is different; recreate them in Settings → Quality Profiles
+- **Delay profiles**: recreate through the API (`/api/v1/delayprofile`); there is no settings screen
+- **Custom formats**: Bindery's custom format syntax differs from Readarr's; recreate through the API (`/api/v1/customformat`); there is no settings screen
 - **Notification webhooks** — Recreate in Settings → Notifications
 - **Tags** — No equivalent concept in the current Bindery release
-- **Naming templates** — Check and set yours in Settings → General → Naming before running a library scan
+- **Naming templates**: Check and set yours in Settings → General → File Naming before running a library scan
 - **Existing file references** — The library scan (step 5 below) re-links files to books after import
 
 ---
 
 ## Before you start
 
-1. **Back up Bindery** if you have any existing data: Settings → General → Backup → Create backup.
+1. **Back up Bindery** if you have any existing data: Settings → Logs → Backup & Restore → Create Backup.
 2. **Locate your Readarr database.** It's called `readarr.db` and lives in Readarr's `/config` directory (or wherever `READARR_DB_PATH` pointed). Copy it somewhere accessible — you're uploading it to Bindery, not running from it in place.
 3. **Snapshot Readarr's `/config`** as a general precaution. The migration is read-only but you'll feel better having it.
 
@@ -40,11 +40,10 @@ The import is designed to be safe and non-destructive — it never modifies your
 
 ### Via the UI (recommended)
 
-1. Go to **Settings → Import**.
-2. Under **Readarr database**, click **Choose file** and select your `readarr.db`.
-3. Click **Import**.
+1. Go to **Settings → Import / Migrate**.
+2. Under **Readarr database**, click **Upload readarr.db** and select your `readarr.db`.
 
-The import runs synchronously and returns a per-section summary when complete:
+The import runs in the background and shows a per-section summary when complete:
 
 ```
 Authors:          47 added, 2 skipped (already exist), 1 failed
@@ -87,7 +86,7 @@ Go to **Settings → Indexers** and click **Test** on each one. Then do the same
 
 ### Step 3 — Set your naming template
 
-Readarr's naming tokens (`{Author Name}`, `{Book Title}`, etc.) don't carry over. Set your preferred template in **Settings → General → Naming** before any files are imported. The default is `{Author}/{Title}/{Title}.{ext}`.
+Readarr's naming tokens (`{Author Name}`, `{Book Title}`, etc.) don't carry over. Set your preferred template in **Settings → General → File Naming** before any files are imported. The default is `{Author}/{Title} ({Year})/{Title} - {Author}.{ext}`.
 
 ### Step 4 — Run a library scan
 
@@ -101,9 +100,9 @@ After the scan, books that still show as **Wanted** either have no file on disk 
 
 Quality profiles, delay profiles, and custom formats don't migrate. Recreate any non-default ones you relied on in Readarr:
 
-- **Settings → Profiles → Quality** — format preference order and cutoff (which format is "good enough to stop looking")
-- **Settings → Profiles → Delay** — hold-off timers before auto-grabbing
-- **Settings → Custom Formats** — regex-based scoring for RETAIL, freeleech, etc.
+- **Settings → Quality Profiles**: format preference order and cutoff (which format is "good enough to stop looking")
+- **Delay profiles** (API only, `/api/v1/delayprofile`): hold-off timers before auto-grabbing
+- **Custom formats** (API only, `/api/v1/customformat`): stored, not yet applied to ranking
 
 ---
 
@@ -119,7 +118,7 @@ Your API key may have rotated since Readarr stored it, or the indexer URL change
 Readarr supports some indexer types (e.g. Gazelle, custom RSS) whose settings JSON doesn't include a standard `baseUrl` + `apiKey` pair. These can't be ported automatically — add them manually in Settings → Indexers.
 
 **Download client imported but Bindery is sending grabs to the wrong client.**
-Bindery routes Newznab results to SABnzbd and Torznab results to qBittorrent. If you had a SABnzbd client configured for torrents in Readarr, re-check the client type in Settings → Download Clients and correct it.
+Bindery sends Newznab results to a Usenet client and Torznab results to a torrent client, lowest priority number first. If you had a SABnzbd client configured for torrents in Readarr, re-check the client type in Settings → Download Clients and correct it.
 
 **Library scan matched files to the wrong books.**
 This happens when filenames are very short or two books by the same author have similar titles. Open the wrongly-matched book's detail page, set its status back to **Wanted**, and re-run the scan or grab the correct file manually. The scan uses title + author word matching with an anchor check — see [Troubleshooting](Troubleshooting) for the full diagnostic flow.

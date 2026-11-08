@@ -1,6 +1,6 @@
 # Prowlarr
 
-Bindery does **not** have a dedicated Prowlarr indexer type — and you don't need one. Prowlarr exposes every indexer it tracks through a **Newznab-compatible endpoint** (for Usenet indexers) or a **Torznab endpoint** (for torrent trackers). Add those to Bindery as normal Newznab / Torznab indexers and everything just works.
+Bindery can add a Prowlarr instance under **Settings → Indexers → Prowlarr** and sync all of its indexers automatically. The manual route below still works: Prowlarr exposes every indexer it tracks through a **Newznab-compatible endpoint** (for Usenet indexers) or a **Torznab endpoint** (for torrent trackers). Add those to Bindery as normal Newznab / Torznab indexers and everything just works.
 
 This page documents the exact setup.
 
@@ -51,7 +51,7 @@ Identical flow, except:
 - **401 on Test.** The API key is the *Prowlarr* key, not the upstream indexer's key. Prowlarr owns the auth and forwards using its own credentials to the tracker.
 - **Empty results on a known-good query.** Make sure the category IDs match what Prowlarr exposes. Some trackers remap IDs; Prowlarr shows the effective ID on its indexer detail page.
 - **Test passes but no grabs happen.** Check Prowlarr's **History → Grabs** tab. If grabs show there but the download never starts, the issue is between Prowlarr and your download client, not Bindery.
-- **Connection refused from inside a container.** Use the Prowlarr service DNS name (Kubernetes Service or Docker network alias), not `localhost`. `localhost` inside the Bindery container is Bindery itself, blocked by the SSRF guard anyway.
+- **Connection refused from inside a container.** Use the Prowlarr service DNS name (Kubernetes Service or Docker network alias), not `localhost`. `localhost` inside the Bindery container is Bindery itself.
 
 ---
 

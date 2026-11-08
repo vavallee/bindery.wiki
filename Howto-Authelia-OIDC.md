@@ -6,7 +6,7 @@ This guide configures Authelia's **native OIDC provider** (v4.34+) so Bindery us
 
 **Prerequisites:**
 - Authelia v4.34+ with OIDC enabled in its configuration
-- Bindery v0.24.0+
+- Bindery v1.0.0+
 - `BINDERY_OIDC_REDIRECT_BASE_URL` set to your public Bindery URL
 
 ---
@@ -66,22 +66,24 @@ Restart Bindery if adding for the first time.
 
 ### 3. Add the Authelia provider in Bindery
 
-**Settings → Security → OIDC Providers → Add provider**, or:
+**Settings → General → Security → SSO / OIDC Providers → + Add Provider**, or:
 
 ```bash
-curl -X POST http://bindery:8787/api/v1/settings/auth/oidc/providers \
+curl -X PUT http://bindery:8787/api/v1/auth/oidc/providers \
   -H "X-Api-Key: <admin-key>" \
   -H "Content-Type: application/json" \
-  -d '{
+  -d '[{
     "id": "authelia",
     "name": "Authelia",
     "issuer": "https://auth.example.com",
     "client_id": "bindery",
     "client_secret": "<your-bindery-client-secret>",
-    "scopes": "openid email profile groups",
-    "allowed_groups": "bindery-users"
-  }'
+    "scopes": ["openid", "email", "profile", "groups"],
+    "allowed_groups": ["bindery-users"]
+  }]'
 ```
+
+`PUT` replaces the whole provider list, so include every provider you already have (read them with `GET /api/v1/auth/oidc/providers`). Secrets are never returned; leaving `client_secret` out of an existing entry keeps the stored one.
 
 Leave `allowed_groups` empty to allow all Authelia users. Set it to an Authelia group name to restrict access.
 
@@ -93,28 +95,18 @@ Leave `allowed_groups` empty to allow all Authelia users. Set it to an Authelia 
 2. Browser redirects to `https://auth.example.com` — complete the Authelia login (including 2FA if configured).
 3. Authelia redirects back to `https://bindery.example.com/api/v1/auth/oidc/authelia/callback`.
 4. Bindery validates the ID token, maps the user by `(https://auth.example.com, <authelia-sub>)`, provisions the account, and logs you in.
-5. Confirm in **Settings → Users**.
+5. Confirm on the **Users** page.
 
 ### 5. (Optional) Map Authelia groups to Bindery admin role
 
-In your Bindery provider config, set `allowed_admin_groups` to the Authelia group whose members should be promoted to `admin`:
+Set `BINDERY_OIDC_ADMIN_GROUP` to the Authelia group whose members should be `admin` (there is no per-provider admin group field):
 
-```bash
-# Update the provider (replace the whole object)
-curl -X PUT http://bindery:8787/api/v1/settings/auth/oidc/providers/authelia \
-  -H "X-Api-Key: <admin-key>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "id": "authelia",
-    "name": "Authelia",
-    "issuer": "https://auth.example.com",
-    "client_id": "bindery",
-    "client_secret": "<secret>",
-    "scopes": "openid email profile groups",
-    "allowed_groups": "bindery-users",
-    "allowed_admin_groups": "bindery-admins"
-  }'
+```yaml
+environment:
+  BINDERY_OIDC_ADMIN_GROUP: "bindery-admins"
 ```
+
+Restart Bindery. From then on every OIDC login sets the role from the group claim: members become `admin`, and an admin outside the group drops to the default role. Keep `groups` in the provider's scopes.
 
 ---
 
@@ -140,6 +132,6 @@ curl -X PUT http://bindery:8787/api/v1/settings/auth/oidc/providers/authelia \
 | `redirect_uri_mismatch` | Callback URL not in Authelia's `redirect_uris` | Add `https://bindery.example.com/api/v1/auth/oidc/authelia/callback` to Authelia's client config |
 | `state mismatch` on callback | Proxy stripping `Set-Cookie` headers | Ensure your reverse proxy passes `Set-Cookie` response headers from Bindery unchanged |
 | `allowed_groups` blocks all users | Group claim not included in token | Add `groups` to `scopes` in both Authelia client config and Bindery provider config |
-| Login works but user always gets `user` role, never `admin` | `allowed_admin_groups` not set | Add `allowed_admin_groups` to the Bindery provider config (step 5) |
+| Login works but user always gets `user` role, never `admin` | `BINDERY_OIDC_ADMIN_GROUP` not set | Set it (step 5) and restart Bindery |
 
-See also: [Troubleshooting — OIDC](Troubleshooting#oidc-v0240) | [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md) | [Authelia forward-auth (Phase 1)](Howto-Authelia-proxy-auth)
+See also: [Troubleshooting: OIDC](Troubleshooting#oidc-v100) | [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md) | [Authelia forward-auth (Phase 1)](Howto-Authelia-proxy-auth)

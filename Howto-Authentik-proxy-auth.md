@@ -87,15 +87,8 @@ environment:
 
 ### 6. Enable proxy auth mode in Bindery
 
-Start Bindery and confirm the startup log shows:
+Start Bindery, then set auth mode to `proxy`. The Authentication Mode select in Settings has no Proxy option, so use the API:
 
-```
-trusted proxies: [172.20.0.0/16]
-```
-
-Then set auth mode to `proxy`:
-
-- **UI:** Settings → General → Security → Authentication Mode → **Proxy** → Save
 - **API:**
   ```bash
   curl -X PUT http://bindery:8787/api/v1/auth/mode \
@@ -111,7 +104,7 @@ Then set auth mode to `proxy`:
 1. Open a private/incognito window and navigate to `https://bindery.example.com`.
 2. You are redirected to Authentik's login page — log in.
 3. After authentication, Authentik redirects back. Bindery reads `X-Authentik-Username`, provisions your account, and shows the library.
-4. Check **Settings → Users** — your username should appear as a new `user`-role account.
+4. Check the **Users** page: your username should appear as a new `user`-role account.
 
 **Confirm via API:**
 ```bash
@@ -135,12 +128,12 @@ Users outside those groups will be denied at Authentik before Bindery is even re
 
 | What you see | Likely cause | Fix |
 |---|---|---|
-| Bindery refuses to start: `proxy mode requires BINDERY_TRUSTED_PROXY` | Env var not set or empty | Add `BINDERY_TRUSTED_PROXY` matching the outpost/proxy container IP or CIDR |
-| After Authentik login, Bindery returns `401 Unauthorized` | Outpost IP not in `BINDERY_TRUSTED_PROXY` | Check startup log for `trusted proxies: [...]`; widen CIDR to include the Authentik outpost pod/container |
+| Bindery refuses to start: `proxy auth mode is active but BINDERY_TRUSTED_PROXY is empty` | Env var not set or empty | Add `BINDERY_TRUSTED_PROXY` matching the outpost/proxy container IP or CIDR |
+| After Authentik login, Bindery returns `401 Unauthorized` | Outpost IP not in `BINDERY_TRUSTED_PROXY` | The log shows `proxy auth: identity header from untrusted source, rejecting` with the `peer` address; widen the CIDR to include it |
 | After Authentik login, Bindery returns `401 Unauthorized` | `X-Authentik-Username` header not forwarded | Verify `copy_headers` (Caddy) or `authResponseHeaders` (Traefik) includes `X-Authentik-Username`. Enable `BINDERY_LOG_LEVEL=debug` to see which headers Bindery receives |
 | Login page still shows password form | Auth mode not set to `proxy` | Confirm with `GET /api/v1/auth/status`; set mode via Settings or API |
 | Outpost returns 404 on `/outpost.goauthentik.io/auth/caddy` | Bindery not added to the outpost | Go to Authentik → Outposts → Embedded Outpost → add the Bindery application |
 | OPDS client / API scripts return 401 | Client bypasses the outpost | Exempt `/opds/*` and `/api/*` from the outpost in Authentik's application policy, or configure the proxy to pass those paths through unauthenticated (Bindery's own `X-Api-Key` auth still applies) |
-| New user created after Authentik username rename | Mutable `X-Authentik-Username` used as identifier | Switch to a UUID-based header — see [docs/auth-proxy.md](https://github.com/vavallee/bindery/blob/main/docs/auth-proxy.md#header-choice-stability-matters); merge the orphaned account from Settings → Users |
+| New user created after Authentik username rename | Mutable `X-Authentik-Username` used as identifier | Switch to a UUID-based header: see [docs/auth-proxy.md](https://github.com/vavallee/bindery/blob/main/docs/auth-proxy.md#header-choice-stability-matters); there is no user merge, so delete the orphaned account from the Users page and reassign its library to the new one |
 
-For more, see [Troubleshooting](Troubleshooting#proxy-sso-v0230).
+For more, see [Troubleshooting](Troubleshooting#proxy-sso-v100).

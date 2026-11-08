@@ -10,9 +10,9 @@ Bindery inspects these headers at runtime:
 |------------------------|--------------------------------------------------------------------------------|
 | `X-Forwarded-Proto`    | Auto-flip session cookies to `Secure` and emit `Strict-Transport-Security`     |
 | `X-Forwarded-For`      | Per-IP login rate limiter; local-IP auth bypass                                |
-| `Host`                 | CSRF-style origin checks on POST (proxy should forward unchanged)              |
+| `Host`                 | Host name check in `local-only` and `disabled` mode (`BINDERY_ALLOWED_HOSTS`)  |
 
-If your proxy sets these correctly, no Bindery env-var tuning is needed. If you terminate TLS but don't forward `X-Forwarded-Proto`, set `BINDERY_COOKIE_SECURE=always` so the cookie doesn't travel in the clear.
+Bindery only believes `X-Forwarded-*` from a peer listed in `BINDERY_TRUSTED_PROXY` and strips them from anyone else, so set it to your proxy's IP or CIDR. If you terminate TLS but don't forward `X-Forwarded-Proto`, set `BINDERY_COOKIE_SECURE=always` so the cookie doesn't travel in the clear.
 
 ## Recipes
 
@@ -67,23 +67,23 @@ server {
 
 ## CSP and `<iframe>`
 
-Bindery emits `Content-Security-Policy: … frame-ancestors 'none'` and `X-Frame-Options: DENY`. The app refuses to be embedded in an iframe. If you host a dashboard that iframes other services (Organizr, Heimdall, Homarr's iframe widget), **link out to Bindery rather than embed it**. Opening Bindery in a new tab is one line of Homarr config; trying to loosen the CSP to allow the embed is a whole-class security downgrade.
+By default Bindery emits `Content-Security-Policy: … frame-ancestors 'none'` and `X-Frame-Options: DENY`, so it refuses to be embedded in an iframe. To embed it in a dashboard such as Organizr, set `BINDERY_FRAME_ANCESTORS` to the dashboard's origin. Otherwise, **link out to Bindery rather than embed it**. Opening Bindery in a new tab is one line of Homarr config; trying to loosen the CSP to allow the embed is a whole-class security downgrade.
 
 ## SSO: Authelia / Authentik (ForwardAuth)
 
-Bindery v0.23.0+ supports a first-class `proxy` auth mode that trusts an upstream identity header and auto-provisions Bindery users from the IdP — no separate Bindery password needed. See [docs/auth-proxy.md](../blob/main/docs/auth-proxy.md) for full setup instructions and security requirements.
+Bindery v1.0.0+ supports a first-class `proxy` auth mode that trusts an upstream identity header and auto-provisions Bindery users from the IdP, no separate Bindery password needed. See [docs/auth-proxy.md](../blob/main/docs/auth-proxy.md) for full setup instructions and security requirements.
 
 **Short version:**
 1. Set `BINDERY_TRUSTED_PROXY` to your proxy's IP/CIDR.
 2. Set `BINDERY_PROXY_AUTH_HEADER` to match your proxy's identity header (`Remote-User` for Authelia, `X-Authentik-Username` for Authentik).
-3. Set auth mode to `proxy` in Settings → General → Security.
+3. Set auth mode to `proxy` with `PUT /api/v1/auth/mode {"mode":"proxy"}` (the Settings select has no Proxy option).
 
 The login page hides the password form and shows "Sign in via your SSO provider" in proxy mode.
 
 **If you're on v0.22.x or earlier** and cannot use proxy mode yet, the previous pattern still works:
 
 - **Proxy** — Authelia/Authentik in front, doing the heavy lifting.
-- **Bindery** — flip `auth.mode` to `disabled` from Settings → Security, or via `PUT /api/v1/auth/mode {"mode":"disabled"}`. Since the network path is already authenticated by the proxy, Bindery's login form is redundant.
+- **Bindery**: flip `auth.mode` to `disabled` from Settings → General → Security, or via `PUT /api/v1/auth/mode {"mode":"disabled"}`. Since the network path is already authenticated by the proxy, Bindery's login form is redundant.
 - **API access from scripts** — still works via `X-Api-Key` even in `disabled` mode.
 
 ### Traefik + Authelia example

@@ -26,7 +26,7 @@ For the disclosure policy and how to report a vulnerability, see
 - A nation-state adversary with unlimited budget. Bindery is homelab software.
 - A compromised upstream metadata provider (OpenLibrary / Google Books / Hardcover) returning crafted JSON.
 - Physical access to the host or container runtime.
-- Denial-of-service via resource exhaustion. Rate limiting for unauthenticated login attempts is in place (5 / 15 min / IP); broader abuse is meant to be absorbed by your ingress.
+- Denial-of-service via resource exhaustion. Rate limiting for unauthenticated login attempts is in place (5 / 15 min / IP by default); broader abuse is meant to be absorbed by your ingress.
 - Self-XSS — the admin pasting attacker-controlled content into their own UI.
 
 ---
@@ -37,8 +37,9 @@ For the disclosure policy and how to report a vulnerability, see
 
 | Route prefix | Public | Notes |
 |---|---|---|
-| `GET  /api/v1/auth/status`, `POST /api/v1/auth/login/logout/setup` | yes | Bootstrap + login surface. |
-| `GET  /api/v1/health`, `/system/status` | yes | Health probes. |
+| `GET  /api/v1/auth/status`, `GET /api/v1/auth/csrf`, `POST /api/v1/auth/login/logout/setup` | yes | Bootstrap + login surface. |
+| `GET  /api/v1/auth/oidc/providers`, `/api/v1/auth/oidc/{id}/login` and `/callback` | yes | SSO buttons and flow. |
+| `GET  /api/v1/health` | yes | Health probe. |
 | All other `/api/v1/*` | no | Session cookie **or** API key. |
 | `/opds/*` | no | Basic auth, API key, or session. |
 | `/*` (SPA) | yes | Static file serving only; API paths are authenticated. |
@@ -48,13 +49,13 @@ For the disclosure policy and how to report a vulnerability, see
 - **Session cookie** — HMAC-signed with a per-install secret (32 random bytes stored in the `settings` table on first boot).
 - **API key** — 32 random bytes, hex-encoded. Bootstrapped on first boot or seeded from `BINDERY_API_KEY`. Rotatable in the UI.
 - **Argon2id passwords** — user passwords hashed with argon2id using OWASP 2024 parameters (64 MiB memory, 1 iteration, 4 lanes). PHC-formatted strings — nothing reversible is stored.
-- **Login rate limit** — 5 failed attempts per IP per 15 minutes, matching Sonarr's posture.
+- **Login rate limit**: 5 failed attempts per IP per 15 minutes by default (`BINDERY_RATE_LIMIT_MAX_FAILURES`, `BINDERY_RATE_LIMIT_WINDOW_MINUTES`).
 
 ### Cookie `Secure` auto-detect
 
 The session cookie sets `Secure` automatically when TLS is detected either
 directly on the request (`r.TLS != nil`) or via the `X-Forwarded-Proto: https`
-header from a reverse proxy. Override via:
+header from a reverse proxy listed in `BINDERY_TRUSTED_PROXY` (the header is stripped from anyone else). Override via:
 
 ```bash
 BINDERY_COOKIE_SECURE=auto    # default
@@ -71,11 +72,13 @@ request that takes a user-supplied URL. Two policies:
 
 - **`PolicyStrict`** (webhooks) — blocks loopback, link-local, RFC1918,
   IPv6 ULA, and cloud-metadata endpoints.
-- **`PolicyLAN`** (indexers, download clients) — blocks only loopback,
-  link-local, and cloud-metadata. RFC1918 is allowed because this is the
-  homelab pattern.
+- **`PolicyLAN`**: blocks only loopback, link-local, and cloud-metadata.
+  RFC1918 is allowed because this is the homelab pattern.
+- **`PolicyService`** (indexer, Prowlarr and download client URLs an admin
+  types in): PolicyLAN plus loopback. Link-local only with
+  `BINDERY_ALLOW_LINK_LOCAL_SERVICES=1`; cloud metadata always blocked.
 
-**Blocked by both:**
+**Blocked by PolicyStrict and PolicyLAN:**
 
 - `127.0.0.0/8`, `::1`, `::ffff:127.0.0.1`
 - `169.254.0.0/16` (link-local IPv4), `fe80::/10` (IPv6 link-local)
@@ -107,7 +110,7 @@ Every response carries:
 | Header | Value | Purpose |
 |---|---|---|
 | `X-Content-Type-Options` | `nosniff` | Disables MIME sniffing. |
-| `X-Frame-Options` | `DENY` | Clickjacking protection. |
+| `X-Frame-Options` | `DENY` | Clickjacking protection. Not sent when `BINDERY_FRAME_ANCESTORS` allows framing. |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | Limits referrer leakage. |
 | `Content-Security-Policy` | see below | Locks down script/style/frame sources. |
 | `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` | **Only when TLS is detected.** |
@@ -132,7 +135,7 @@ base-uri 'self'; form-action 'self'
 
 ## Container hardening
 
-- **Base image** — `gcr.io/distroless/static-debian12:nonroot` (digest-pinned).
+- **Base image**: `gcr.io/distroless/static-debian13:nonroot` (digest-pinned).
 - **User** — UID 65532 (`nonroot`), no passwd entry, no shell.
 - **Root filesystem** — read-only at runtime; `/tmp` is an `emptyDir`.
 - **Capabilities** — all Linux capabilities dropped.
@@ -165,18 +168,17 @@ the GitHub Security tab; anyone with repo-read access can see findings.
 
 | Tool | Job | What it catches |
 |---|---|---|
-| gosec | `sast-go` | Go-specific AST security issues. |
-| govulncheck | `sast-go` | CVE-affected imports in the compiled binary. |
-| golangci-lint | `sast-go` | Hygiene + security lints (`bodyclose`, `errorlint`, `noctx`, `sqlclosecheck`, `rowserrcheck`). |
+| gosec (inside golangci-lint) | `lint` | Go-specific AST security issues. |
+| govulncheck | `lint` | CVE-affected imports in the compiled binary. |
+| CodeQL | `analyze` | Go and TypeScript dataflow analysis. |
+| golangci-lint | `lint` | Hygiene + security lints (`bodyclose`, `errorlint`, `noctx`, `sqlclosecheck`, `rowserrcheck`). |
 | Semgrep | `sast-frontend` | Cross-language pattern matching, React rules. |
 | ESLint (`plugin-security`) | `sast-frontend` | JS-specific injection / regex / unsafe-DOM patterns. |
 | `npm audit` | `sast-frontend` | Known CVEs in the frontend lockfile. |
 | gitleaks | `secrets-scan` | Secrets committed to git. |
 | hadolint | `iac-scan` | Dockerfile lints. |
-| Helm lint + kubesec | `iac-scan` | Chart + rendered-manifest posture. |
-| Trivy | `container-scan` | OS + language-layer CVEs. |
-| Grype | `container-scan` | Second-opinion CVE scan. |
-| Dockle | `container-scan` | CIS Docker Benchmark. |
+| Helm lint + Checkov | `iac-scan` | Chart + rendered-manifest posture. |
+| Grype | `container-scan` | OS + language-layer CVEs. |
 | Syft | `container-scan` | SBOM (SPDX + CycloneDX). |
 | ZAP baseline | `dast-api` | Passive HTTP scan against a live service container. |
 | helm-unittest | `policy-test` | Chart posture assertions. |
@@ -187,7 +189,7 @@ the GitHub Security tab; anyone with repo-read access can see findings.
 ## Supply chain
 
 - **Images** — signed with SLSA build provenance via
-  `actions/attest-build-provenance@v1`. Verify:
+  `actions/attest-build-provenance@v4`. Verify:
 
   ```bash
   gh attestation verify \
@@ -208,9 +210,9 @@ the GitHub Security tab; anyone with repo-read access can see findings.
 - **No per-endpoint rate limit beyond login.** Broader abuse protection
   lives at the reverse proxy — run Bindery behind Traefik / Caddy /
   nginx with rate-limit middleware in production.
-- **No DNS-rebinding `Host`-header check in the app.** Rely on the reverse
-  proxy to enforce a canonical Host. The SSRF validator catches the
-  reverse case (outbound rebinding), not the inbound one.
+- **The `Host` check only covers `local-only` and `disabled` mode.** There,
+  unknown host names are refused (`BINDERY_ALLOWED_HOSTS`) to stop DNS
+  rebinding; with a login required the session or API key is the guard.
 - **No in-cluster CVE admission gate.** The CI pipeline catches this
   before the image ships, but we don't re-scan at deploy time inside
   the cluster.

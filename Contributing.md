@@ -8,13 +8,13 @@ that come up most on Discord.
 
 ## Onboarding in five steps
 
-1. **Set up.** Install Go 1.25+ and Node 22+, then:
+1. **Set up.** Install Go 1.26+ and Node 22+, then:
    ```bash
    git clone https://github.com/vavallee/bindery && cd bindery
    make dev        # backend on :8787
    make web-dev    # frontend dev server (separate terminal, hot reload)
    ```
-   First run creates `./bindery.db` and prompts you to create an admin account.
+   Set `BINDERY_DB_PATH=./bindery.db` and `BINDERY_DATA_DIR=.` for a local run (the Linux default is `/config/bindery.db`). The first run prompts you to create an admin account.
 
 2. **Find something to work on.** Browse
    [`good first issue`](https://github.com/vavallee/bindery/labels/good%20first%20issue)
@@ -55,7 +55,7 @@ Checkov, Hadolint, gitleaks, ZAP DAST, SBOM, Scorecard) and **most of it is
 advisory**. Only three checks are required to merge:
 
 - **lint** (`golangci-lint` + `go vet` + frontend lint/typecheck)
-- **validate (Go)** (`go test` + race detector)
+- **validate (Go)** (`go test`; the race shards run separately and are advisory)
 - **Security Summary**
 
 A red **Container Scan** is very often a CVE in the base image, unrelated to your
@@ -70,8 +70,8 @@ the pinned linter with
 
 ### How do database migrations work?
 Additive SQL files in `internal/db/migrations/`, named `NNN_description.sql`,
-applied at startup. **Use the next free number.** The gap at `010` is intentional
-— don't fill it. Two files sharing a number are rejected at boot, so if your
+applied at startup. **Use the next free number.** `010` is a deliberate no-op
+file. Two files sharing a number are rejected at boot, so if your
 branch and `main` both added `0NN`, renumber yours when you rebase. Migrations are
 forward-only and must not destructively rewrite existing rows.
 

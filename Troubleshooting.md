@@ -6,7 +6,7 @@ Common problems and how to fix them.
 
 ## Diagnosing problems with the log viewer
 
-Before diving into specific sections below, check **Settings → Logs** for recent errors. The log viewer shows the last 200 entries from the in-process buffer (capacity: 1 000 entries) with colour-coded severity and auto-refresh.
+Before diving into specific sections below, check **Settings → Logs** for recent errors. The log viewer reads the persistent log store in SQLite (kept 14 days by default, `BINDERY_LOG_RETENTION_DAYS`), 200 entries per page, with colour-coded severity and auto-refresh.
 
 If you need more detail:
 
@@ -14,9 +14,9 @@ If you need more detail:
 2. Change the **Level** selector to **DEBUG**. This takes effect immediately — no restart required. DEBUG output includes every indexer query, metadata fetch, file-move decision, and scheduler tick.
 3. Reproduce the problem. The new entries appear within 5 seconds (auto-refresh) or immediately after clicking **Refresh**.
 4. Use the **WARN** / **ERROR** filters to isolate the failure.
-5. Set Level back to **INFO** when done to avoid buffer overflow from high-volume DEBUG output.
+5. Set Level back to **INFO** when done, so high-volume DEBUG output does not fill the log store.
 
-If the log buffer doesn't contain enough history (entries were evicted before you looked), restart Bindery with `BINDERY_LOG_LEVEL=debug` in the environment to also write DEBUG output to the container's stdout from the beginning.
+To capture DEBUG output from the very first second, restart Bindery with `BINDERY_LOG_LEVEL=debug` in the environment.
 
 **Attaching logs to a bug report:** the **Download** button next to *Clear filters* saves whatever the current filters select as a plain text file (`bindery-logs-<timestamp>.txt`), so you don't need a shell in the container. The file records which filters were actually applied, and API keys, tokens and line breaks are stripped from every line before it is written. An export stops at 50,000 entries and says so. Admin-only, like the rest of the Logs tab.
 
@@ -32,7 +32,7 @@ As of v0.9.2, Bindery automatically falls back to Google Books and Hardcover whe
 
 If covers are still missing after a refresh:
 - The book may be obscure enough that none of the three providers have a cover image.
-- The Google Books enricher requires no API key; the optional `google_books_api_key` setting in Settings → General increases the per-day quota but is not required for covers.
+- The Google Books enricher requires no API key; the optional Google Books key under Settings → API Keys increases the per-day quota but is not required for covers.
 
 ### Covers are in the wrong language (Spanish, French, etc.)
 
@@ -71,7 +71,7 @@ Bindery can see the completed download in the client but can't read the files.
 
 The download client and Bindery likely map paths differently. Example: SABnzbd writes to `/downloads/complete` inside its container; Bindery may see the same share as `/data/usenet/complete`.
 
-Fix: set **Remote Path Mapping** in Settings → Download Clients so Bindery translates the client's reported path to its own view.
+Fix: set **Download client path remap** on the client in Settings → Download Clients (`from:to`, comma separated), or `BINDERY_DOWNLOAD_PATH_REMAP` for every client, so Bindery translates the client's reported path to its own view.
 
 Before you audit the mapping, rule out the other two causes, because the message used to blame path remapping for all three: the download may simply not have finished yet, or its files may have been moved into the library or deleted along with the book. Since v1.31.0 the message names what was missing and lists all three.
 
@@ -142,7 +142,7 @@ The library scanner matches files to books using a fuzzy title + author heuristi
 - The file is in a directory not under any configured root folder.
 - The author's root folder path hasn't been set.
 
-After fixing any of the above, go to **Settings → Import** and click **Scan Now**.
+After fixing any of the above, open the **Import** page and click **Scan now** (or Settings → General → Library → **Scan Library**).
 
 Every file that misses is listed in the **Unmatched files** table after the scan, and since v1.31.0 each row carries the reason it missed rather than one blanket suggestion: the parsed author is not in your library (fix the file's tags or its folder name), the author matched but has no book waiting for a file (populate that author's catalogue and refresh), no title matched, or no title could be read from the file at all.
 
@@ -160,14 +160,14 @@ If you hit this before upgrading, the files are still on disk and untouched — 
 
 The scanner uses a similarity threshold; near-duplicate titles can occasionally collide. If a file is assigned to the wrong book:
 
-1. Go to the incorrectly matched book's detail page and click the **Delete file** button (this removes the path association, not the file on disk).
-2. Go to **Settings → Import → Scan Now** and let the scanner re-examine the file with the corrected state.
+1. On the incorrectly matched book's detail page, use **Fix match** to move the file to the right book, or **Forget this file** to drop the link (it deletes nothing). Do **not** use **Delete files**: it removes the file from disk.
+2. If you used Forget this file, open the **Import** page and click **Scan now** so the scanner re-examines the file.
 
 ---
 
 ## Author search returns no results / error
 
-The **Add Author** search goes directly to OpenLibrary. If OpenLibrary is experiencing an outage or rate-limiting, the modal will show an error banner. Wait a few minutes and try again — OL outages are typically brief.
+The **Add Author** search asks your primary metadata provider (OpenLibrary by default). If it is experiencing an outage or rate-limiting, the modal will show an error banner. Wait a few minutes and try again: OL outages are typically brief.
 
 ---
 
@@ -183,22 +183,17 @@ Recovery: delete the users row and let the setup wizard re-run on the next page 
   ```
   sqlite3 /config/bindery.db "DELETE FROM users;"
   ```
-- Docker:
-  ```
-  docker exec -it <container> sqlite3 /config/bindery.db "DELETE FROM users;"
-  ```
-- Kubernetes:
-  ```
-  kubectl exec -it deploy/bindery -- sqlite3 /config/bindery.db "DELETE FROM users;"
-  ```
+- Docker or Kubernetes: the image has no shell or `sqlite3`, so `docker exec` / `kubectl exec` cannot run it. Stop Bindery, run the command above from the host (or a helper pod that mounts the config volume), then start Bindery.
+
+The setup wizard only comes back while local auth is enabled (`BINDERY_LOCAL_AUTH_ENABLED` not `false`). Deleting users leaves their library rows pointing at a missing user; `bindery db-check` lists them. To fix one account instead, see [Recover admin access](Howto-Recover-admin-access).
 
 Reload the UI — Bindery detects zero users and shows the initial setup wizard so you can set a new username + password. API keys and stored settings are untouched.
 
 ---
 
-## Proxy SSO (v0.23.0+)
+## Proxy SSO (v1.0.0+)
 
-### Bindery refuses to start: `proxy mode requires BINDERY_TRUSTED_PROXY`
+### Bindery refuses to start: `proxy auth mode is active but BINDERY_TRUSTED_PROXY is empty`
 
 `BINDERY_TRUSTED_PROXY` is empty. Proxy mode will not start without it — this prevents any LAN host from forging `X-Forwarded-User: admin`. Set it to your proxy's IP or CIDR (e.g. `172.20.0.0/16` for a Docker bridge network).
 
@@ -206,12 +201,12 @@ Reload the UI — Bindery detects zero users and shows the initial setup wizard 
 
 Two common causes:
 
-1. **Source IP not in trusted list.** Check startup logs for `trusted proxies: [...]`. The IP Bindery sees for the request must match. In Docker, use the bridge network CIDR, not the container IP. Enable `BINDERY_LOG_LEVEL=debug` to log the source IP on each request.
+1. **Source IP not in trusted list.** Check the startup log for `proxy auth mode: trusted proxies` and its `cidrs`. The IP Bindery sees for the request must match. In Docker, use the bridge network CIDR, not the container IP. A rejected request logs the warning `proxy auth: identity header from untrusted source, rejecting`, whose `peer` is the address that must be in the list.
 2. **Header name mismatch.** Authelia uses `Remote-User`; Authentik uses `X-Authentik-Username`. Set `BINDERY_PROXY_AUTH_HEADER` to match your proxy's header. Inspect headers with `BINDERY_LOG_LEVEL=debug`.
 
 ### Login page still shows password form when proxy mode is active
 
-Auth mode is not set to `proxy`. Confirm with `GET /api/v1/auth/status` — the response should include `"mode": "proxy"`. If not, set it via Settings → General → Security or:
+Auth mode is not set to `proxy`. Confirm with `GET /api/v1/auth/status`: the response should include `"mode": "proxy"`. If not, set it through the API (the Settings → General → Security select has no Proxy option):
 
 ```
 PUT /api/v1/auth/mode
@@ -220,7 +215,7 @@ PUT /api/v1/auth/mode
 
 ### New Bindery user created every time the IdP renames a user
 
-Auto-provisioning ties the user row to the username in the header. If the IdP changes the username (e.g. email rename), a new row is created and the old user's data becomes inaccessible. Switch to a stable identifier — see [docs/auth-proxy.md](../blob/main/docs/auth-proxy.md#header-choice-stability-matters). An admin can merge orphaned users from Settings → Users.
+Auto-provisioning ties the user row to the username in the header. If the IdP changes the username (e.g. email rename), a new row is created and the old user's data becomes inaccessible. Switch to a stable identifier: see [docs/auth-proxy.md](../blob/main/docs/auth-proxy.md#header-choice-stability-matters). There is no user merge: delete the orphaned user from the Users page and reassign its library to the new account.
 
 ### Forged header accepted from an untrusted host
 
@@ -228,7 +223,7 @@ Auto-provisioning ties the user row to the username in the header. If the IdP ch
 
 ---
 
-## OIDC (v0.24.0+)
+## OIDC (v1.0.0+)
 
 ### `invalid_client` or `unauthorized_client` error on callback
 
@@ -248,7 +243,7 @@ Client secrets are stored as plaintext in the `settings` table — the same post
 
 ### OIDC login button does not appear on login page
 
-The provider is not configured or not saved. Check **Settings → Security → OIDC Providers**. Confirm the provider has `issuer`, `client_id`, and `client_secret` set.
+The provider is not configured or not saved. Check **Settings → General → Security → SSO / OIDC Providers**. Confirm the provider has `issuer`, `client_id`, and `client_secret` set.
 
 ### `issuer mismatch` in token validation
 
@@ -256,7 +251,7 @@ The `issuer` in the Bindery provider config does not match the `iss` claim in th
 
 ### OIDC logout from IdP doesn't log out of Bindery
 
-The Bindery session cookie is independent of the IdP session. To force global logout: regenerate the session secret in **Settings → General → Security → Rotate session secret**. Per-session revocation is planned for a future release.
+The Bindery session cookie is independent of the IdP session. To force global logout: click **Rotate session secret** under **Settings → General → Security** twice (one rotation keeps the previous secret valid). Signing out of Bindery revokes that session, but an IdP logout still does not reach Bindery.
 
 ### Bindery cannot reach IdP discovery URL
 
@@ -266,19 +261,19 @@ Bindery must be able to reach `<issuer>/.well-known/openid-configuration` from i
 
 ## Multi-user (v1.0+)
 
-### Migration fails at startup: `orphaned rows detected`
+### Migration fails at startup: `025_multiuser.sql pre-flight: table ... has N row(s) but users table is empty`
 
-Rows in `downloads` or other tables have broken foreign keys from earlier bugs. The migration prints a `DELETE` or `UPDATE` repair query — run it against the database, then restart Bindery.
+The database holds library data but no user account, so there is no user 1 to own it. Boot the previous version, complete first-run setup, then upgrade.
 
 ### Migration fails mid-run and Bindery exits
 
-The migration runs in a transaction. If it fails, the database is not left in a half-migrated state — Bindery exits cleanly. Restore from the pre-upgrade backup, fix the reported issue, and retry. Always take a backup before upgrading to v1.0 — see [docs/auth-multiuser.md](../blob/main/docs/auth-multiuser.md#before-you-upgrade).
+The migration runs in a transaction. If it fails, the database is not left in a half-migrated state, and Bindery exits cleanly. Restore from the pre-upgrade backup, fix the reported issue, and retry. Always take a backup before upgrading to v1.0: see [docs/upgrade-v1.md](../blob/main/docs/upgrade-v1.md#step-1--take-a-verified-backup).
 
 ### `403 Forbidden` on API mutations that worked before v1.0
 
 CSRF tokens are now required for session-cookie-authenticated mutations. Either:
 - Switch to API-key auth (`X-Api-Key`), which is CSRF-exempt.
-- Fetch a token: `GET /api/v1/auth/csrf`, then include `X-CSRF-Token: <token>` on mutations.
+- Fetch a token: `GET /api/v1/auth/csrf` (field `csrfToken`), then send both `X-Requested-With: bindery-ui` and `X-CSRF-Token: <token>` on mutations.
 
 ### User A can see User B's data via the API
 
@@ -286,7 +281,7 @@ This is the **documented default**, not a bug. Per-user data isolation is opt-in
 
 ### OIDC user auto-provisioned but needs the admin role
 
-Set `allowed_admin_groups` in the OIDC provider config to the IdP group name. Existing provisioned users need a manual role update:
+Set `BINDERY_OIDC_ADMIN_GROUP` to the IdP group name (and `BINDERY_OIDC_GROUP_CLAIM` if the groups claim is not `groups`). The IdP then decides the admin role on every login. To promote one account without group mapping:
 
 ```
 PUT /api/v1/auth/users/{id}/role
@@ -301,5 +296,5 @@ PUT /api/v1/auth/users/{id}/role
 - [docs/auth-proxy.md](https://github.com/vavallee/bindery/blob/main/docs/auth-proxy.md) — Proxy SSO setup with Traefik/Authelia and Caddy/Authentik
 - [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md) — OIDC setup for Google, Authelia, Authentik, Keycloak
 - [docs/multi-user.md](https://github.com/vavallee/bindery/blob/main/docs/multi-user.md) — Multi-user role model, capability matrix, user management
-- [docs/upgrade-v2.md](https://github.com/vavallee/bindery/blob/main/docs/upgrade-v2.md) — v1.0 upgrade guide with backup, dry-run, and rollback steps
+- [docs/upgrade-v1.md](https://github.com/vavallee/bindery/blob/main/docs/upgrade-v1.md): v1.0 upgrade guide with backup, dry-run, and rollback steps
 - [Reverse proxy and SSO](Reverse-proxy-and-SSO) — Traefik / Caddy / Nginx reverse proxy recipes

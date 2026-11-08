@@ -16,7 +16,7 @@ You assign a profile to each author when you add them (or change it later from t
 
 ## Format quality order
 
-Bindery ranks formats from lowest to highest quality. When multiple results are available, the higher-ranked format wins:
+Each profile holds an ebook list and an audiobook list, best first. Only ticked formats are grabbed, and the highest ticked match wins. The table below is only the fallback when a profile lists no formats for that media type:
 
 | Rank | Format | Type |
 |---|---|---|
@@ -32,17 +32,10 @@ Bindery ranks formats from lowest to highest quality. When multiple results are 
 | 9 | m4b | Audiobook |
 | 10 | flac | Audiobook |
 
-## How the cutoff works
+## Upgrades and the cutoff
 
-The cutoff is the format at which Bindery stops looking for upgrades. Once a file at or above the cutoff is imported, the book is considered satisfied and no further grabs are attempted.
-
-- **Cutoff: epub** — Bindery grabs whatever it finds first. If it later finds an EPUB (rank 5) or better and upgrades are allowed, it will replace a lower-quality file. Once an EPUB is on disk, no further upgrades happen.
-- **Cutoff: any** — Any format satisfies the cutoff immediately; no upgrades are attempted once anything is imported.
-
-## Upgrades allowed
-
-If _Upgrades allowed_ is checked on a profile, Bindery will replace an already-imported file if a higher-ranked format appears on your indexers. If it is off, the first successful import ends monitoring for that book.
+Upgrades are off by default and apply to ebooks only (profiles that existed before v1.47.0 were switched off on update). Tick **Upgrade ebooks that rank below the cutoff** and pick a cutoff such as EPUB: an imported ebook whose best file ranks below it is searched again, and the better file is imported. The old file is kept next to the new one unless you also tick **Delete the old file after a verified upgrade**. The cutoff only matters for this upgrade sweep.
 
 ## Limitations
 
-Quality profiles are currently **read-only** in the UI. The three defaults cover most setups. Custom profiles (adding new entries or editing allowed/blocked items per format) are on the [roadmap](https://github.com/vavallee/bindery/blob/main/docs/ROADMAP.md).
+Create, edit and delete profiles under **Settings → Quality Profiles**. Audiobooks are not upgraded.

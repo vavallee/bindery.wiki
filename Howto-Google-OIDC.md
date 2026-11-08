@@ -4,7 +4,7 @@ This guide configures Google as an OIDC provider so users can sign in to Bindery
 
 **Prerequisites:**
 - A Google account with access to Google Cloud Console
-- Bindery v0.24.0+
+- Bindery v1.0.0+
 - `BINDERY_OIDC_REDIRECT_BASE_URL` set to your public Bindery URL
 
 ---
@@ -42,23 +42,25 @@ Restart Bindery if you're adding this for the first time.
 
 ### 3. Add the Google provider in Bindery
 
-Go to **Settings → Security → OIDC Providers → Add provider**, or POST directly:
+Go to **Settings → General → Security → SSO / OIDC Providers → + Add Provider**, or POST directly:
 
 ```bash
-curl -X POST http://bindery:8787/api/v1/settings/auth/oidc/providers \
+curl -X PUT http://bindery:8787/api/v1/auth/oidc/providers \
   -H "X-Api-Key: <admin-key>" \
   -H "Content-Type: application/json" \
-  -d '{
+  -d '[{
     "id": "google",
     "name": "Google",
     "issuer": "https://accounts.google.com",
     "client_id": "<your-client-id>.apps.googleusercontent.com",
     "client_secret": "<your-client-secret>",
-    "scopes": "openid email profile"
-  }'
+    "scopes": ["openid", "email", "profile"]
+  }]'
 ```
 
-**Expected result:** `{"id":"google","name":"Google",...}` — provider saved.
+`PUT` replaces the whole provider list, so include every provider you already have (read them with `GET /api/v1/auth/oidc/providers`). Secrets are never returned; leaving `client_secret` out of an existing entry keeps the stored one.
+
+**Expected result:** `200 OK`, provider saved.
 
 ### 4. Verify the login button appears
 
@@ -72,7 +74,7 @@ curl -X POST http://bindery:8787/api/v1/settings/auth/oidc/providers \
 1. Click **Sign in with Google** and authenticate with a Google account.
 2. Google redirects back to `https://bindery.example.com/api/v1/auth/oidc/google/callback`.
 3. Bindery provisions a user account (username derived from the Google email, identity keyed on `(accounts.google.com, <google-sub>)`) and logs you in.
-4. Confirm in **Settings → Users** — the new account appears with role `user`.
+4. Confirm on the **Users** page: the new account appears with role `user`.
 
 ### 6. (Optional) Restrict to a Google Workspace domain
 
@@ -87,10 +89,10 @@ For external users with domain restriction, consider an intermediary like Dex (s
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | `redirect_uri_mismatch` from Google | Redirect URI in Google Console doesn't match exactly | Must be `https://bindery.example.com/api/v1/auth/oidc/google/callback` — no trailing slash, exact scheme and domain |
-| Login button doesn't appear | Provider not saved, or `BINDERY_OIDC_REDIRECT_BASE_URL` not set | Check Settings → Security → OIDC Providers; confirm the env var is set and Bindery was restarted |
+| Login button doesn't appear | Provider not saved, or `BINDERY_OIDC_REDIRECT_BASE_URL` not set | Check Settings → General → Security → SSO / OIDC Providers; confirm the env var is set and Bindery was restarted |
 | `Error 400: redirect_uri_mismatch` with path prefix | `BINDERY_OIDC_REDIRECT_BASE_URL` includes a path (e.g. `/bindery`) but the registered URI doesn't | Register `https://example.com/bindery/api/v1/auth/oidc/google/callback` in Google Console |
 | `Access blocked: This app's request is invalid` | OAuth consent screen not configured | Complete the consent screen setup in Google Cloud Console |
-| After login, Bindery shows 500 | Issuer URL mismatch — `accounts.google.com` vs `https://accounts.google.com` | Use `https://accounts.google.com` (with scheme) as the issuer in the provider config |
+| Provider shows **Discovery failed** | Issuer without scheme: `accounts.google.com` | Use `https://accounts.google.com` (with scheme) as the issuer in the provider config |
 | User lands back at login with no error | `state` cookie expired before callback — common with slow consent flows | Try again; if it recurs, check that your reverse proxy isn't stripping `Set-Cookie` headers from the `/api/v1/auth/oidc/` path |
 
-See also: [Troubleshooting — OIDC](Troubleshooting#oidc-v0240) | [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md)
+See also: [Troubleshooting: OIDC](Troubleshooting#oidc-v100) | [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md)

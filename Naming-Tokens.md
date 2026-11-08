@@ -1,6 +1,6 @@
 # Naming tokens
 
-Bindery renames imported files using a template configured under **Settings → General → Naming**. The template is expanded with tokens from the book and author records at import time.
+Bindery renames imported files using a template configured under **Settings → General → File Naming**. The template is expanded with tokens from the book and author records at import time.
 
 ## Defaults
 
@@ -22,9 +22,13 @@ Templates can contain directory separators (`/`). Each segment is sanitised inde
 | `{Series}`       | Name of the book's primary series (e.g. `Mistborn`). Expands to an empty string for books not in any series, causing the path segment to be omitted. |
 | `{SeriesNumber}` | Position of the book within its primary series (e.g. `1`, `3`, `3.5`). Empty string when the book has no series. |
 | `{ASIN}`         | Amazon Standard Identification Number from the book's metadata. Empty string if not set. |
+| `{Genre}`        | The book's first genre. |
+| `{Lang}`         | The book's language. |
+| `{Narrator}`     | The audiobook narrator. |
+| `{Part}`         | The track's position in playback order. Only in the per track audiobook file template. |
 | `{ext}`          | Original file extension (without the leading dot): `epub`, `mobi`, `m4b`, etc. |
 
-Tokens are case-sensitive — `{Author}` expands, `{author}` does not.
+Tokens are case-sensitive: `{Author}` expands, `{author}` does not. A token can carry a default (`{Genre:Unsorted}`) or zero padding (`{SeriesNumber:2}`), and text in a conditional group such as `{ - Series}` is only written when the token has a value. The full reference is [File naming](https://github.com/vavallee/bindery/blob/main/docs/File-Naming-Wiki.md).
 
 ## Examples
 
@@ -56,7 +60,7 @@ ASIN-indexed layout (useful for Audible-heavy libraries where the ASIN is the st
 
 ## Sanitisation
 
-Each expanded token has the following characters replaced with `_` before being spliced into the template: `/`, `\`, `:`, `*`, `?`, `"`, `<`, `>`, `|`. Leading and trailing whitespace and dots are trimmed from each path segment. This keeps paths portable across Linux, macOS, and Windows-backed volumes without needing per-OS template variants.
+In each expanded token, `/`, `\` and `:` become `-`, `Title: Subtitle` becomes `Title - Subtitle`, and `*`, `?`, `"`, `<`, `>`, `|` are removed. Leading and trailing whitespace and dots are trimmed from each path segment. This keeps paths portable across Linux, macOS, and Windows-backed volumes without needing per-OS template variants.
 
 Empty tokens (e.g. `{Series}` for a book not in a series) result in an empty path segment, which is silently stripped. A template like `{Author}/{Series}/{Title}.{ext}` therefore produces `Author/Title.epub` rather than `Author//Title.epub` for books with no series data.
 

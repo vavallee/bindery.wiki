@@ -14,7 +14,7 @@ curl -s http://bindery:8787/api/v1/auth/status \
   -H "X-Api-Key: <your-api-key>" | jq .
 
 # List current OIDC providers
-curl -s http://bindery:8787/api/v1/settings/auth/oidc/providers \
+curl -s http://bindery:8787/api/v1/auth/oidc/providers \
   -H "X-Api-Key: <your-api-key>" | jq .
 ```
 
@@ -23,12 +23,10 @@ If the API key works, skip to step 3.
 **API key lost?** Retrieve it from the database directly:
 
 ```bash
-# Docker
-docker exec bindery sqlite3 /config/bindery.db \
-  "SELECT value FROM settings WHERE key='auth.api_key';"
-
-# Kubernetes
-kubectl exec deploy/bindery -- sqlite3 /config/bindery.db \
+# From the host (the image has no shell or sqlite3, so docker exec and
+# kubectl exec cannot run this; on Kubernetes use a helper pod that mounts
+# the config PVC)
+sqlite3 /config/bindery.db \
   "SELECT value FROM settings WHERE key='auth.api_key';"
 ```
 
@@ -36,7 +34,7 @@ kubectl exec deploy/bindery -- sqlite3 /config/bindery.db \
 
 ## Step 2 — Fall back to local password login (if locked out)
 
-If you can't reach the API and need UI access, temporarily switch auth mode away from `proxy` or disable OIDC-only enforcement:
+If you need UI access, switch auth mode away from `proxy`, and if you run SSO only, set `BINDERY_LOCAL_AUTH_ENABLED=true` (or remove it) and restart so the password form comes back:
 
 ```bash
 # Switch to standard enabled mode (local password + OIDC both work)
@@ -48,16 +46,13 @@ curl -X PUT http://bindery:8787/api/v1/auth/mode \
 
 If you've forgotten the local admin password, recover it via the database:
 
-```bash
-# Delete users table row — triggers setup wizard on next page load
-# Docker
-docker exec bindery sqlite3 /config/bindery.db "DELETE FROM users;"
+If another admin exists, have them reset your password instead (see [Recover admin access](Howto-Recover-admin-access)). Otherwise, with Bindery stopped, delete the users from the host or a helper pod (the image has no `sqlite3`):
 
-# Kubernetes
-kubectl exec deploy/bindery -- sqlite3 /config/bindery.db "DELETE FROM users;"
+```bash
+sqlite3 /config/bindery.db "DELETE FROM users;"
 ```
 
-Navigate to Bindery in the browser — you'll see the setup wizard. Create a new admin account. OIDC user accounts are separate rows and are not deleted by this.
+Start Bindery and open it in the browser: you'll see the setup wizard. Create a new admin account. This deletes OIDC accounts too, since they live in the same table, and leaves their library rows pointing at a missing user; `bindery db-check` lists them.
 
 ---
 
@@ -86,11 +81,11 @@ kubectl logs -f deployment/bindery | grep -i "oidc\|token\|issuer\|callback\|sta
 
 | Log message | Cause | Fix |
 |---|---|---|
-| `oidc: failed to fetch discovery document` | Bindery can't reach IdP | Check network/firewall; test `curl <issuer>/.well-known/openid-configuration` from inside the container |
-| `oidc: invalid_client` | Client secret wrong | Rotate and re-enter the secret (see [Howto-Rotate-OIDC-secrets](Howto-Rotate-OIDC-secrets)) |
-| `oidc: state mismatch` | Cookie lost in transit | Check proxy isn't stripping `Set-Cookie` headers; confirm login and callback are on the same domain |
-| `oidc: issuer mismatch` | `issuer` field in provider config wrong | Match exactly to the `iss` claim in the token — visible in debug logs |
-| `oidc: token expired` | System clock skew between Bindery and IdP | Sync clocks (`chronyc` / NTP); acceptable skew is typically ≤5 minutes |
+| `oidc: failed to initialise provider` | Discovery failed: Bindery can't reach the IdP, or the issuer does not match what the IdP publishes | Check network and firewall, then use the provider's **Test** button in Settings, which shows the issuer the IdP reports |
+| `oidc: token exchange failed` with `invalid_client` | Client ID or secret wrong | Rotate and re-enter the secret (see [Howto-Rotate-OIDC-secrets](Howto-Rotate-OIDC-secrets)) |
+| `oidc callback: flow state rejected` or `oidc callback: no flow cookie under the expected name` | Cookie lost in transit | Check proxy isn't stripping `Set-Cookie` headers; confirm login and callback are on the same domain |
+| `oidc: token exchange failed` with `id_token verification failed` | Token rejected, for example expired because of clock skew | Sync clocks (`chronyc` / NTP) between Bindery and the IdP |
+| `oidc: login rejected by AllowedGroups policy` | The user is in none of the provider's `allowed_groups` | Add the user to the group, or check that `groups` is in the scopes |
 
 Reset log level when done:
 
@@ -105,29 +100,23 @@ curl -X PUT http://bindery:8787/api/v1/system/loglevel \
 
 ## Step 4 — Fix or remove the broken provider
 
+There is no per-provider route: `GET /api/v1/auth/oidc/providers` returns the whole list and `PUT` replaces it. Leaving `client_secret` out of an existing entry keeps the stored secret.
+
 ### Fix in place
 
 ```bash
-# Update the broken provider (replace full object)
-curl -X PUT http://bindery:8787/api/v1/settings/auth/oidc/providers/<provider-id> \
+curl -s http://bindery:8787/api/v1/auth/oidc/providers \
+  -H "X-Api-Key: <your-api-key>" > providers.json
+# edit the broken entry (issuer, client_id, ...) in providers.json, then
+curl -X PUT http://bindery:8787/api/v1/auth/oidc/providers \
   -H "X-Api-Key: <your-api-key>" \
   -H "Content-Type: application/json" \
-  -d '{
-    "id": "<provider-id>",
-    "name": "<name>",
-    "issuer": "<corrected-issuer-url>",
-    "client_id": "<client-id>",
-    "client_secret": "<secret>",
-    "scopes": "openid email profile"
-  }'
+  --data @providers.json
 ```
 
 ### Remove the broken provider
 
-```bash
-curl -X DELETE http://bindery:8787/api/v1/settings/auth/oidc/providers/<provider-id> \
-  -H "X-Api-Key: <your-api-key>"
-```
+Click **Remove** on it under **Settings → General → Security → SSO / OIDC Providers**, or delete its entry from `providers.json` and `PUT` the rest back as above.
 
 Removing a provider does not delete the user accounts that were provisioned through it. Those accounts remain in the database — users can still log in via local password if they have one set, or via a different OIDC provider if one is configured.
 
@@ -139,7 +128,7 @@ After fixing:
 
 1. Attempt a fresh OIDC login in a private window.
 2. Confirm the full callback flow completes.
-3. Check **Settings → Users** — the user account appears or was re-authenticated.
+3. Check the **Users** page: the user account appears or was re-authenticated.
 
 ---
 
@@ -148,8 +137,8 @@ After fixing:
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | API key doesn't work | API key was regenerated and you have the old one | Retrieve from DB (step 1) |
-| Can't exec into container | No shell in distroless image | Use `kubectl debug` with an ephemeral container: `kubectl debug -it deploy/bindery --image=alpine -- sh` then mount the DB volume |
-| Deleting users table broke something else | Other tables have FK references to users | Run `PRAGMA foreign_key_check;` after deletion to confirm. FK violations shouldn't occur since user rows are the referenced side, not the referencing side. |
-| OIDC users locked out after local admin password reset | OIDC accounts are separate rows — they still exist | OIDC users log in via the OIDC button, not the password form. They were never affected by the password reset. |
+| Can't exec into container | No shell in distroless image | Scale Bindery to zero and use a helper pod that mounts the config PVC |
+| Deleting users table broke something else | Library tables reference `users` through `owner_user_id`, so their rows now point at a missing user | Run `bindery db-check` to list them. Reassign them to the new admin, for example `UPDATE authors SET owner_user_id=<new id> WHERE owner_user_id NOT IN (SELECT id FROM users);` and the same for `books`, `downloads`, `quality_profiles`, `metadata_profiles` and `root_folders`. |
+| OIDC users get a new empty account after the users table was cleared | Their rows were deleted with the table | With auto-provisioning on they get a fresh account at next login; reassign their old library rows to it as above |
 
-See also: [Troubleshooting — OIDC](Troubleshooting#oidc-v0240) | [docs/troubleshooting-auth.md](https://github.com/vavallee/bindery/blob/main/docs/troubleshooting-auth.md) | [Howto-Rotate-OIDC-secrets](Howto-Rotate-OIDC-secrets)
+See also: [Troubleshooting: OIDC](Troubleshooting#oidc-v100) | [docs/troubleshooting-auth.md](https://github.com/vavallee/bindery/blob/main/docs/troubleshooting-auth.md) | [Howto-Rotate-OIDC-secrets](Howto-Rotate-OIDC-secrets)

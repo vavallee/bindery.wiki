@@ -113,15 +113,8 @@ env:
 
 ### 4. Enable proxy auth mode in Bindery
 
-Start Bindery with the environment variables from step 3. On first boot, confirm the startup log contains:
+Start Bindery with the environment variables from step 3, then set the auth mode to `proxy`. The Authentication Mode select in Settings has no Proxy option, so use the API:
 
-```
-trusted proxies: [172.20.0.0/16]
-```
-
-Then set the auth mode to `proxy`. Either:
-
-- **UI:** Settings → General → Security → Authentication Mode → select **Proxy** → Save.
 - **API:**
   ```bash
   curl -X PUT http://bindery:8787/api/v1/auth/mode \
@@ -137,7 +130,7 @@ Then set the auth mode to `proxy`. Either:
 1. Open a private/incognito window and navigate to `https://bindery.example.com`.
 2. You should be redirected to `https://auth.example.com` — log in with your Authelia credentials.
 3. After successful login, Authelia redirects back to Bindery. Bindery reads `Remote-User`, creates or resolves your account, and lands you on the library page.
-4. Check **Settings → Users** — your username should appear as a new account with role `user`.
+4. Check the **Users** page: your username should appear as a new account with role `user`.
 
 **Confirm the user was provisioned:**
 ```bash
@@ -187,11 +180,11 @@ Bindery env: `BINDERY_PROXY_AUTH_HEADER=Remote-User`, `BINDERY_TRUSTED_PROXY=<ng
 
 | What you see | Likely cause | Fix |
 |---|---|---|
-| Bindery refuses to start: `proxy mode requires BINDERY_TRUSTED_PROXY` | Env var not set | Add `BINDERY_TRUSTED_PROXY` with the Traefik/nginx IP or Docker bridge CIDR |
-| Redirected to Authelia login, but after login you get Bindery `401 Unauthorized` | Traefik container IP not in `BINDERY_TRUSTED_PROXY` | Check startup log for `trusted proxies: [...]`; update CIDR to include the Traefik pod/container IP |
+| Bindery refuses to start: `proxy auth mode is active but BINDERY_TRUSTED_PROXY is empty` | Env var not set | Add `BINDERY_TRUSTED_PROXY` with the Traefik/nginx IP or Docker bridge CIDR |
+| Redirected to Authelia login, but after login you get Bindery `401 Unauthorized` | Traefik container IP not in `BINDERY_TRUSTED_PROXY` | The log shows `proxy auth: identity header from untrusted source, rejecting` with the `peer` address; update the CIDR to include it |
 | Redirected to Authelia login, after login you get Bindery `401 Unauthorized` | `authResponseHeaders` missing `Remote-User` in middleware definition | Verify the Traefik middleware has `authResponseHeaders: [Remote-User, ...]` and Authelia is setting that header on success |
 | Login page still shows password form | Auth mode not set to `proxy` | Run `GET /api/v1/auth/status` and confirm `"mode": "proxy"`; set it via Settings or the API |
 | New Bindery user created every time you rename your Authelia account | `Remote-User` maps to a mutable username | See [docs/auth-proxy.md — Header choice](https://github.com/vavallee/bindery/blob/main/docs/auth-proxy.md#header-choice-stability-matters) |
 | OPDS / API scripts get 401 after enabling proxy mode | Clients don't go through Authelia | Exempt `/opds/*` and `/api/*` from Authelia's forwardauth in your access-control rules; those paths use `X-Api-Key` directly |
 
-For more, see [Troubleshooting](Troubleshooting#proxy-sso-v0230).
+For more, see [Troubleshooting](Troubleshooting#proxy-sso-v100).

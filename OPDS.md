@@ -15,6 +15,8 @@ OPDS ([Open Publication Distribution System](https://opds.io)) is the standard c
 | `/opds/book/{id}`             | Single-book entry with format download links                      |
 | `/opds/book/{id}/file`        | The actual file stream (EPUB / MOBI / PDF)                        |
 | `/opds/images?url=…`          | Cover images, fetched once and cached on your instance             |
+| `/opds/search?q=…`            | Search the books you own by title or author                        |
+| `/opds/opensearch.xml`        | OpenSearch descriptor, advertised in the feeds so readers find search on their own |
 
 The root feed links everything else — point your reader at `/opds/` and let it navigate.
 
@@ -28,12 +30,14 @@ Before v1.31.0 the feed handed out the provider's own URL, so every reader hot-l
 
 The `/opds/*` subtree uses a dedicated auth middleware that honours **all** of the following, in order:
 
-1. `auth.mode = disabled` — everyone in.
-2. `auth.mode = local-only` + RFC1918/loopback client IP — allowed without credentials.
-3. `X-Api-Key` header or `?apikey=...` query parameter — allowed when the value matches the configured API key.
+1. `auth.mode = disabled`: everyone in.
+2. `X-Api-Key` header or `?apikey=...` query parameter: allowed when the value matches the configured API key.
+3. `auth.mode = local-only` + RFC1918/loopback client IP: allowed without credentials.
 4. Signed session cookie (set by logging into the web UI from the same browser) — allowed.
 5. HTTP Basic Auth with a Bindery username + password — allowed.
-6. Otherwise — `401 Unauthorized` with `WWW-Authenticate: Basic realm="Bindery OPDS"`. Clients then retry with credentials.
+6. Otherwise: `401 Unauthorized` with `WWW-Authenticate: Basic realm="Bindery OPDS"`. Clients then retry with credentials.
+
+Requester accounts get `403` on every OPDS path, and repeated wrong Basic passwords get `429`.
 
 In practice: reader apps want Basic auth (username + password), while scripts want the API key via header. Both are supported on the same URL.
 
@@ -82,7 +86,6 @@ If TLS is in play, Bindery auto-flips session cookies to `Secure` and emits HSTS
 
 ## Known limitations
 
-- **No search endpoint** — OPDS 1.2 defines `/opds/search` as an OpenSearch descriptor; Bindery doesn't serve one yet. Reader apps fall back to client-side filtering over the feeds. Tracked on the [roadmap](https://github.com/vavallee/bindery/blob/main/docs/ROADMAP.md).
 - **No cover thumbnails in the nav feed** — covers show on single-book entries but the author-list and series-list feeds don't embed them. This is deliberate (keeps the feed small over slow reader connections); per-book pages do include the cover.
 - **Facets / sort order are fixed** — alphabetical for authors, by series position for series feeds, most-recent-first for `/opds/recent`. Not configurable via query string.
 
