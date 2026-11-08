@@ -41,7 +41,7 @@ sqlite3 /config/bindery.db "UPDATE users SET role='admin' WHERE id=1;"
 
 ### Kubernetes
 
-The image is distroless (no shell, no `sqlite3`), so `kubectl exec` cannot run this. Scale Bindery to zero, run the `UPDATE` from a helper pod that mounts the `<release>-config` PVC (or copy the file out and back, as in [docs/upgrade-v1.md](https://github.com/vavallee/bindery/blob/main/docs/upgrade-v1.md#kubernetes)), then scale back up.
+The image is distroless (no shell, no `sqlite3`), so `kubectl exec` cannot run this. Scale Bindery to zero, run the `UPDATE` from a helper pod that has `sqlite3` and mounts the `bindery-config` PVC (for example `alpine`, then `apk add sqlite`; busybox has no `sqlite3`), or copy the file out and back, as in [docs/upgrade-v1.md](https://github.com/vavallee/bindery/blob/main/docs/upgrade-v1.md#kubernetes), then scale back up. The PVC is ReadWriteOnce, so Bindery must be scaled to zero first.
 
 Refresh your browser — the admin tabs should reappear immediately.
 

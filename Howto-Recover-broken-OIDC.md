@@ -116,7 +116,7 @@ curl -X PUT http://bindery:8787/api/v1/auth/oidc/providers \
 
 ### Remove the broken provider
 
-Click **Remove** on it under **Settings → General → Security → SSO / OIDC Providers**, or delete its entry from `providers.json` and `PUT` the rest back as above.
+Delete its entry from `providers.json` and `PUT` the rest back as above. Only use **Remove** under **Settings → General → Security → SSO / OIDC Providers** when it is your only provider: the form currently sends every other provider back with its issuer, client ID, scopes and `allowed_groups` blank.
 
 Removing a provider does not delete the user accounts that were provisioned through it. Those accounts remain in the database — users can still log in via local password if they have one set, or via a different OIDC provider if one is configured.
 
@@ -138,7 +138,7 @@ After fixing:
 |---------|-------|-----|
 | API key doesn't work | API key was regenerated and you have the old one | Retrieve from DB (step 1) |
 | Can't exec into container | No shell in distroless image | Scale Bindery to zero and use a helper pod that mounts the config PVC |
-| Deleting users table broke something else | Library tables reference `users` through `owner_user_id`, so their rows now point at a missing user | Run `bindery db-check` to list them. Reassign them to the new admin, for example `UPDATE authors SET owner_user_id=<new id> WHERE owner_user_id NOT IN (SELECT id FROM users);` and the same for `books`, `downloads`, `quality_profiles`, `metadata_profiles` and `root_folders`. |
+| Deleting users table broke something else | Library tables reference `users` through `owner_user_id`, so their rows now point at a missing user | Run `bindery db-check` to list them. Reassign them to the new admin, for example `UPDATE authors SET owner_user_id=<new id> WHERE owner_user_id NOT IN (SELECT id FROM users);` and the same for `books`, `downloads`, `quality_profiles`, `metadata_profiles`, `root_folders`, `import_lists` and `history`. |
 | OIDC users get a new empty account after the users table was cleared | Their rows were deleted with the table | With auto-provisioning on they get a fresh account at next login; reassign their old library rows to it as above |
 
 See also: [Troubleshooting: OIDC](Troubleshooting#oidc-v100) | [docs/troubleshooting-auth.md](https://github.com/vavallee/bindery/blob/main/docs/troubleshooting-auth.md) | [Howto-Rotate-OIDC-secrets](Howto-Rotate-OIDC-secrets)

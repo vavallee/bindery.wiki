@@ -29,7 +29,7 @@ At this point the old secret is **immediately invalid** at the IdP — existing 
 
 #### Easiest path: the UI
 
-The form under **Settings → General → Security → SSO / OIDC Providers** cannot edit a saved provider. **Remove** it, then **+ Add Provider** again with the same ID and the new secret; the callback URL stays the same. The form does not show `allowed_groups`, so if you set it, use the API path below instead.
+Use the UI only when this is your **only** provider. The form under **Settings → General → Security → SSO / OIDC Providers** cannot edit a saved provider, so you would **Remove** it and **+ Add Provider** again with the same ID and the new secret. Removing or adding currently sends every other provider back with its issuer, client ID, scopes and `allowed_groups` blank, and the form never shows `allowed_groups` at all. With more than one provider, or with `allowed_groups` set, use the API path below.
 
 #### API path (read-modify-write the full array)
 

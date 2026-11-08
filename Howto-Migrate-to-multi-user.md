@@ -26,7 +26,7 @@ Or via the UI: **Settings → Logs → Backup & Restore → Create Backup**.
 
 ### Kubernetes
 
-The image is distroless (no shell, no `tar`), so `kubectl exec` and `kubectl cp` cannot reach files inside the Bindery pod. Scale Bindery to zero and copy the database out through a busybox helper pod that mounts the `<release>-config` PVC; [docs/upgrade-v1.md](https://github.com/vavallee/bindery/blob/main/docs/upgrade-v1.md#kubernetes) has the exact commands. Then confirm the copy:
+The image is distroless (no shell, no `tar`), so `kubectl exec` and `kubectl cp` cannot reach files inside the Bindery pod. Scale Bindery to zero and copy the database out through a busybox helper pod that mounts the PVC (the chart always names it `bindery-config`); [docs/upgrade-v1.md](https://github.com/vavallee/bindery/blob/main/docs/upgrade-v1.md#kubernetes) has the exact commands. Then confirm the copy:
 
 ```bash
 sqlite3 ./bindery-pre-v1.db "SELECT count(*) FROM books;"  # confirm non-zero
@@ -49,7 +49,7 @@ docker run --rm \
   -e BINDERY_DB_PATH=/tmp/bindery-dryrun.db \
   -e BINDERY_PORT=18787 \
   -v /tmp:/tmp \
-  ghcr.io/vavallee/bindery:v1.0.0
+  ghcr.io/vavallee/bindery:1.0.0
 ```
 
 Look for `applied migration version=25 file=025_multiuser.sql` in the output, then stop the container.
@@ -69,9 +69,9 @@ sqlite3 $DB "SELECT count(*) FROM downloads WHERE owner_user_id IS NULL;" # expe
 
 ```bash
 docker stop bindery
-docker pull ghcr.io/vavallee/bindery:v1.0.0
+docker pull ghcr.io/vavallee/bindery:1.0.0
 # docker start would reuse the old image: recreate the container
-docker rm bindery && docker run ... ghcr.io/vavallee/bindery:v1.0.0   # or: docker compose up -d
+docker rm bindery && docker run ... ghcr.io/vavallee/bindery:1.0.0   # or: docker compose up -d
 docker logs -f bindery | grep -E "migration|error"
 # Expect: applied migration version=25 file=025_multiuser.sql
 ```
@@ -105,7 +105,9 @@ Restore from the backup taken in Step 1 and run the previous image:
 # Docker
 docker stop bindery
 cp /config/backups/bindery_<timestamp>.db /config/bindery.db
-docker run ... ghcr.io/vavallee/bindery:v0.22.0
+# WAL mode: drop the newer write-ahead files so they are not replayed
+rm -f /config/bindery.db-wal /config/bindery.db-shm
+docker run ... ghcr.io/vavallee/bindery:0.22.0
 
 # Kubernetes: scale to zero, copy the backup back into the PVC through
 # a helper pod (see docs/upgrade-v1.md), then

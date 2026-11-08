@@ -42,7 +42,7 @@ The first account created in setup is always `admin`. New accounts via this flow
 
 ## OIDC / proxy users
 
-For OIDC and proxy-auth modes, users are auto-provisioned on first login, no pre-creation needed. They get the `user` role by default. To auto-assign `admin` to members of an IdP group, set `BINDERY_OIDC_ADMIN_GROUP` (see [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md#group-based-role-mapping))).
+For OIDC and proxy-auth modes, users are auto-provisioned on first login, no pre-creation needed. They get the `user` role by default. To auto-assign `admin` to members of an IdP group, set `BINDERY_OIDC_ADMIN_GROUP` (see [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md#group-based-role-mapping)).
 
 ## Promote or demote a user
 
