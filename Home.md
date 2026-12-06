@@ -63,7 +63,6 @@ Step-by-step walkthroughs for common tasks.
 | **[Troubleshooting](Troubleshooting)** | Permission denied, path remapping, import failures, missing books |
 | **[Quality profiles](Quality-profiles)** | Format preference order (EPUB / MOBI / AZW3 / PDF) and cutoff rules |
 | **[Delay profiles](Delay-profiles)** | Hold off grabbing for N minutes to let better releases appear |
-| **[Custom formats](Custom-formats)** | Release title rules for RETAIL and edition tags (stored, not yet applied to ranking) |
 | **[Naming tokens](Naming-Tokens)** | Template tokens (`{Author}`, `{Title}`, `{ASIN}`, `{ext}`, …) and sanitisation rules |
 | **[Notifications](Notifications)** | Send grab/import/failure events to ntfy, Slack, Discord, Home Assistant |
 

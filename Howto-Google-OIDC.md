@@ -89,7 +89,7 @@ For external users with domain restriction, consider an intermediary like Dex (s
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | `redirect_uri_mismatch` from Google | Redirect URI in Google Console doesn't match exactly | Must be `https://bindery.example.com/api/v1/auth/oidc/google/callback` — no trailing slash, exact scheme and domain |
-| Login button doesn't appear | Provider not saved, or `BINDERY_OIDC_REDIRECT_BASE_URL` not set | Check Settings → General → Security → SSO / OIDC Providers; confirm the env var is set and Bindery was restarted |
+| Login button doesn't appear | Provider not saved | Check Settings → General → Security → SSO / OIDC Providers |
 | `Error 400: redirect_uri_mismatch` with path prefix | `BINDERY_OIDC_REDIRECT_BASE_URL` includes a path (e.g. `/bindery`) but the registered URI doesn't | Register `https://example.com/bindery/api/v1/auth/oidc/google/callback` in Google Console |
 | `Access blocked: This app's request is invalid` | OAuth consent screen not configured | Complete the consent screen setup in Google Cloud Console |
 | Provider shows **Discovery failed** | Issuer without scheme: `accounts.google.com` | Use `https://accounts.google.com` (with scheme) as the issuer in the provider config |

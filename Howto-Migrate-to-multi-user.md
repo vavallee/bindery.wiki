@@ -26,7 +26,7 @@ Or via the UI: **Settings → Logs → Backup & Restore → Create Backup**.
 
 ### Kubernetes
 
-The image is distroless (no shell, no `tar`), so `kubectl exec` and `kubectl cp` cannot reach files inside the Bindery pod. Scale Bindery to zero and copy the database out through a busybox helper pod that mounts the PVC (the chart always names it `bindery-config`); [docs/upgrade-v1.md](https://github.com/vavallee/bindery/blob/main/docs/upgrade-v1.md#kubernetes) has the exact commands. Then confirm the copy:
+The image is distroless (no shell, no `tar`), so `kubectl exec` and `kubectl cp` cannot reach files inside the Bindery pod. Scale Bindery to zero and copy the database out through a busybox helper pod that mounts the PVC (named after the release: `bindery-config` for a release called `bindery`); [docs/upgrade-v1.md](https://github.com/vavallee/bindery/blob/main/docs/upgrade-v1.md#kubernetes) has the exact commands. Then confirm the copy:
 
 ```bash
 sqlite3 ./bindery-pre-v1.db "SELECT count(*) FROM books;"  # confirm non-zero

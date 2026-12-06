@@ -1,6 +1,6 @@
 # How to add a second user
 
-Requires Bindery v1.0+ and an `admin` account. Each user gets their own isolated library — authors, books, downloads, quality profiles, and root folders are scoped per user.
+Requires Bindery v1.0+ and an `admin` account. By default every account shares one library view. With `BINDERY_ENFORCE_TENANCY=true`, authors, books and downloads are separated per user. Quality profiles, metadata profiles and root folders are shared by the whole install.
 
 ---
 
@@ -25,7 +25,7 @@ curl -X POST http://bindery:8787/api/v1/auth/users \
 **Response (201 Created):**
 
 ```json
-{"id": 2, "username": "alice", "role": "user", "createdAt": "...", "autoApproveRequests": false}
+{"id": 2, "username": "alice", "role": "user", "createdAt": "...", "autoApproveRequests": null, "autoApproveEffective": false}
 ```
 
 Passwords are never returned in responses. There is one API key per install, shown to admins under **Settings → General → Security**; it always acts as an admin, so do not hand it to other users.
@@ -35,8 +35,8 @@ Passwords are never returned in responses. There is one API key per install, sho
 | Role | Can do |
 |------|--------|
 | `requester` | Ask for books and authors; an admin approves the requests |
-| `user` | Manage their own library only |
-| `admin` | Manage their own library + all admin settings + other users |
+| `user` | Manage their own books and authors (and see everyone's unless tenancy is on) |
+| `admin` | Manage every library, all admin settings and other users |
 
 The first account created in setup is always `admin`. New accounts via this flow default to `user` unless you specify `"role": "admin"`.
 
@@ -81,7 +81,7 @@ curl -X DELETE "http://bindery:8787/api/v1/auth/users/2?strategy=purge" \
   -H "X-Api-Key: <admin-api-key>"
 ```
 
-`strategy=reassign` without `reassignTo` makes the rows shared with every user. The last admin cannot be deleted.
+`strategy=reassign` without `reassignTo` makes the rows shared with every user. The last admin cannot be deleted, and you cannot delete the account you are signed in with.
 
 ---
 
@@ -91,6 +91,6 @@ curl -X DELETE "http://bindery:8787/api/v1/auth/users/2?strategy=purge" \
 |---------|-------|-----|
 | `403 Forbidden` on user creation | Caller is not `admin` role | Use an admin account's API key |
 | OIDC user got `user` role but should be `admin` | `BINDERY_OIDC_ADMIN_GROUP` not set | Set it to the IdP group, or promote the account with `PUT /api/v1/auth/users/{id}/role` + `{"role":"admin"}` |
-| New user can't see any content | Expected — libraries are scoped per user, starting empty | The new user adds their own authors and root folders |
+| New user can't see any content | With `BINDERY_ENFORCE_TENANCY=true`, a new library starts empty | The new user adds their own authors; an admin manages root folders |
 
 See also: [How to recover admin access](Howto-Recover-admin-access) | [Troubleshooting](Troubleshooting)

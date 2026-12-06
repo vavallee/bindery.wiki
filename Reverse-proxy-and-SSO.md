@@ -10,6 +10,7 @@ Bindery inspects these headers at runtime:
 |------------------------|--------------------------------------------------------------------------------|
 | `X-Forwarded-Proto`    | Auto-flip session cookies to `Secure` and emit `Strict-Transport-Security`     |
 | `X-Forwarded-For`      | Per-IP login rate limiter; local-IP auth bypass                                |
+| `X-Real-IP`, `True-Client-IP` | Since v1.53.2, used for the client address when a trusted proxy sends no `X-Forwarded-For` |
 | `Host`                 | Host name check in `local-only` and `disabled` mode (`BINDERY_ALLOWED_HOSTS`)  |
 
 Bindery only believes `X-Forwarded-*` from a peer listed in `BINDERY_TRUSTED_PROXY` and strips them from anyone else, so set it to your proxy's IP or CIDR. If you terminate TLS but don't forward `X-Forwarded-Proto`, set `BINDERY_COOKIE_SECURE=always` so the cookie doesn't travel in the clear.

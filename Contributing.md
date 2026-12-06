@@ -31,13 +31,14 @@ that come up most on Discord.
    ```bash
    make check
    ```
-   This runs exactly what the gating CI runs (build, vet, golangci-lint,
-   `go test -race`, and the web typecheck/lint/build/test). If it's green, CI
+   This runs exactly what the gating CI runs (build, the source file size limit,
+   vet, golangci-lint, `go test -race`, and the web typecheck/lint/build/test). If it's green, CI
    will be too.
 
 5. **Open the PR.** Fork, branch off `main`, fill in the template, link the issue
    (`Closes #NN`), and add a [changelog fragment](#how-do-i-update-the-changelog)
-   instead of editing `CHANGELOG.md`.
+   instead of editing `CHANGELOG.md`. Sign off every commit (`git commit -s`, see
+   [Sign your work](https://github.com/vavallee/bindery/blob/main/CONTRIBUTING.md#sign-your-work-dco)).
 
 ## FAQ
 

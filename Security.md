@@ -39,7 +39,8 @@ For the disclosure policy and how to report a vulnerability, see
 |---|---|---|
 | `GET  /api/v1/auth/status`, `GET /api/v1/auth/csrf`, `POST /api/v1/auth/login/logout/setup` | yes | Bootstrap + login surface. |
 | `GET  /api/v1/auth/oidc/providers`, `/api/v1/auth/oidc/{id}/login` and `/callback` | yes | SSO buttons and flow. |
-| `GET  /api/v1/health` | yes | Health probe. |
+| `GET  /api/v1/health`, `/api/v1/health/ready` | yes | Health and readiness probes. |
+| `/metrics` | yes | Prometheus metrics. Restrict it at your proxy or network. |
 | All other `/api/v1/*` | no | Session cookie **or** API key. |
 | `/opds/*` | no | Basic auth, API key, or session. |
 | `/*` (SPA) | yes | Static file serving only; API paths are authenticated. |
@@ -71,7 +72,9 @@ BINDERY_COOKIE_SECURE=never   # legacy plain-HTTP install, no TLS at all
 request that takes a user-supplied URL. Two policies:
 
 - **`PolicyStrict`** (webhooks) — blocks loopback, link-local, RFC1918,
-  IPv6 ULA, and cloud-metadata endpoints.
+  IPv6 ULA, and cloud-metadata endpoints. Since v1.53.2 also `100.64.0.0/10`,
+  `198.18.0.0/15`, `192.0.0.0/24`, and a blocked IPv4 address inside a NAT64 or
+  6to4 address.
 - **`PolicyLAN`**: blocks only loopback, link-local, and cloud-metadata.
   RFC1918 is allowed because this is the homelab pattern.
 - **`PolicyService`** (indexer, Prowlarr and download client URLs an admin
@@ -154,7 +157,7 @@ base-uri 'self'; form-action 'self'
 | API key sourced from Secret via `valueFrom.secretKeyRef` | on when `auth.apiKey` or `auth.existingSecret` set |
 | NetworkPolicy (namespace + pod selectors) | **opt-in**, `networkPolicy.enabled=true` |
 | Pod Security Standard: restricted | complies |
-| ArgoCD PostSync smoke test on `/api/v1/health` | **opt-in**, `hooks.postsyncSmoke.enabled=true` |
+| ArgoCD PostSync smoke test on `/api/v1/health` | on, `hooks.postsyncSmoke.enabled` |
 
 The chart's `helm-unittest` suite under `charts/bindery/tests/` asserts
 the posture so that accidental regressions fail CI.
@@ -197,8 +200,9 @@ the GitHub Security tab; anyone with repo-read access can see findings.
     --repo vavallee/bindery
   ```
 
-- **Release archives** — Syft SPDX SBOMs attached alongside each artifact.
-  Verify with `syft validate` or feed into `grype sbom:...`.
+- **Release archives**: build provenance attestations cover the archives and
+  their checksums file (`gh attestation verify <file> --repo vavallee/bindery`).
+  Syft SPDX SBOMs are attached alongside each artifact. Verify an SBOM with `syft validate` or feed into `grype sbom:...`.
 
 - **Base images** — digest-pinned in `Dockerfile`. Dependabot PRs surface
   upstream digest updates weekly.

@@ -20,10 +20,10 @@ The import is designed to be safe and non-destructive — it never modifies your
 - **Book history and grab history** — Readarr's history is tied to its internal IDs, which don't map to OpenLibrary
 - **Quality profiles**: Bindery's format-preference model is different; recreate them in Settings → Quality Profiles
 - **Delay profiles**: recreate through the API (`/api/v1/delayprofile`); there is no settings screen
-- **Custom formats**: Bindery's custom format syntax differs from Readarr's; recreate through the API (`/api/v1/customformat`); there is no settings screen
+- **Custom formats**: Bindery has no custom formats (removed in v1.50.0)
 - **Notification webhooks** — Recreate in Settings → Notifications
 - **Tags** — No equivalent concept in the current Bindery release
-- **Naming templates**: Check and set yours in Settings → General → File Naming before running a library scan
+- **Naming templates**: Check and set yours in Settings → File Naming before running a library scan
 - **Existing file references** — The library scan (step 5 below) re-links files to books after import
 
 ---
@@ -86,23 +86,22 @@ Go to **Settings → Indexers** and click **Test** on each one. Then do the same
 
 ### Step 3 — Set your naming template
 
-Readarr's naming tokens (`{Author Name}`, `{Book Title}`, etc.) don't carry over. Set your preferred template in **Settings → General → File Naming** before any files are imported. The default is `{Author}/{Title} ({Year})/{Title} - {Author}.{ext}`.
+Readarr's naming tokens (`{Author Name}`, `{Book Title}`, etc.) don't carry over. Set your preferred template in **Settings → File Naming** before any files are imported. The default is `{Author}/{Title} ({Year})/{Title} - {Author}.{ext}`.
 
 ### Step 4 — Run a library scan
 
 Your existing book files are already on disk — the scan links them to the books Bindery just imported.
 
-Go to **Settings → General → Library** → **Scan Library**. Bindery walks your library directory, matches files to wanted books by title and author, and marks matched books as **Imported**.
+Go to **Settings → Storage → Library** → **Scan Library**. Bindery walks your library directory, matches files to wanted books by title and author, and marks matched books as **Imported**.
 
 After the scan, books that still show as **Wanted** either have no file on disk or couldn't be matched (filename too ambiguous). Check the Wanted page and grab them manually, or use the interactive search.
 
 ### Step 5 — Recreate profiles
 
-Quality profiles, delay profiles, and custom formats don't migrate. Recreate any non-default ones you relied on in Readarr:
+Quality profiles and delay profiles don't migrate. Recreate any non-default ones you relied on in Readarr:
 
 - **Settings → Quality Profiles**: format preference order and cutoff (which format is "good enough to stop looking")
 - **Delay profiles** (API only, `/api/v1/delayprofile`): hold-off timers before auto-grabbing
-- **Custom formats** (API only, `/api/v1/customformat`): stored, not yet applied to ranking
 
 ---
 
@@ -121,4 +120,4 @@ Readarr supports some indexer types (e.g. Gazelle, custom RSS) whose settings JS
 Bindery sends Newznab results to a Usenet client and Torznab results to a torrent client, lowest priority number first. If you had a SABnzbd client configured for torrents in Readarr, re-check the client type in Settings → Download Clients and correct it.
 
 **Library scan matched files to the wrong books.**
-This happens when filenames are very short or two books by the same author have similar titles. Open the wrongly-matched book's detail page, set its status back to **Wanted**, and re-run the scan or grab the correct file manually. The scan uses title + author word matching with an anchor check — see [Troubleshooting](Troubleshooting) for the full diagnostic flow.
+This happens when filenames are very short or two books by the same author have similar titles. On the wrongly matched book's detail page, use **Fix match** to move the file to the right book, or **Forget this file** to drop the link and then scan again. The scan uses title + author word matching with an anchor check — see [Troubleshooting](Troubleshooting) for the full diagnostic flow.

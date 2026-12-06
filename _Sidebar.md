@@ -37,7 +37,6 @@
 - [Troubleshooting](Troubleshooting)
 - [Quality profiles](Quality-profiles)
 - [Delay profiles](Delay-profiles)
-- [Custom formats](Custom-formats)
 - [Naming tokens](Naming-Tokens)
 - [Notifications](Notifications)
 - [Security](Security)

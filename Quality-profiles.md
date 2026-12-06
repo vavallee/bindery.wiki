@@ -9,7 +9,7 @@ Bindery ships with three profiles created at first run:
 | Name | Cutoff | Use case |
 |---|---|---|
 | **Any** | any | Accept whatever arrives first — useful if you just want the book |
-| **E-Book** | epub | Accept any ebook format, but stop upgrading once an EPUB is on disk |
+| **E-Book** | epub | Ebook profile; if you switch upgrades on, they stop once an EPUB is on disk |
 | **Audiobook** | audiobook | Dedicated profile for audiobook-only authors |
 
 You assign a profile to each author when you add them (or change it later from the author detail page). All books under that author inherit the profile.
@@ -24,7 +24,7 @@ Each profile holds an ebook list and an audiobook list, best first. Only ticked 
 | 1 | txt | Ebook |
 | 2 | rtf | Ebook |
 | 3 | pdf | Ebook |
-| 4 | mobi | Ebook |
+| 4 | mobi, azw | Ebook |
 | 5 | epub | Ebook |
 | 6 | azw3 | Ebook |
 | 7 | mp3 | Audiobook |

@@ -29,7 +29,9 @@ At this point the old secret is **immediately invalid** at the IdP — existing 
 
 #### Easiest path: the UI
 
-Use the UI only when this is your **only** provider. The form under **Settings → General → Security → SSO / OIDC Providers** cannot edit a saved provider, so you would **Remove** it and **+ Add Provider** again with the same ID and the new secret. Removing or adding currently sends every other provider back with its issuer, client ID, scopes and `allowed_groups` blank, and the form never shows `allowed_groups` at all. With more than one provider, or with `allowed_groups` set, use the API path below.
+Under **Settings → General → Security → SSO / OIDC Providers**, click **Edit** on the provider, type the new client secret and click **Save Changes**. Leaving the secret blank keeps the stored one.
+
+If the form shows the secret as **Set via environment variable**, change `BINDERY_OIDC_<ID>_CLIENT_SECRET` where Bindery runs and restart it instead. A secret sent through the UI or API is ignored for that provider. See [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md#client-secret-from-the-environment).
 
 #### API path (read-modify-write the full array)
 
@@ -96,9 +98,9 @@ There is **no** `.../providers/<id>` route and **no** separate create route. Eve
 
 | `client_secret` for that entry | Provider already exists? | Effect |
 |---|---|---|
-| Non-empty string | yes/no | Secret set to the new value |
+| Non-empty string | yes/no | Secret set to the new value (ignored when `BINDERY_OIDC_<ID>_CLIENT_SECRET` is set) |
 | Empty / omitted | **existing** id | Stored secret is **preserved** |
-| Empty / omitted | **new** id | Rejected: `400 client_secret required for new provider: <id>` |
+| Empty / omitted | **new** id | Rejected: `400 client_secret required for new provider: <id>` (not when the environment supplies it) |
 
 This is what lets you repost the full array after editing one secret: every untouched provider keeps its empty `client_secret`, so its stored secret is preserved.
 
@@ -151,5 +153,7 @@ curl -X POST http://bindery:8787/api/v1/auth/session-secret/rotate \
 | Want to rotate secret without knowing the other providers' secrets | `client_secret` is not returned by GET | Repost the full array with empty secrets on the others — existing providers preserve their stored secret (see API scripting notes above) |
 | PUT with empty `client_secret` silently leaves old secret active | Secret-preservation semantics — empty string means "keep existing" | Pass the new secret value explicitly; don't pass `""` thinking it clears the field |
 | `400 Bad Request` when adding a new provider | New providers require a non-empty `client_secret` | Append the new provider (with a non-empty `client_secret`) to the array and `PUT` the full list — there is no separate create route |
+
+A `PUT` that changes the `issuer` of a saved provider must carry a new `client_secret`.
 
 See also: [Troubleshooting: OIDC](Troubleshooting#oidc-v100) | [docs/auth-oidc.md](https://github.com/vavallee/bindery/blob/main/docs/auth-oidc.md#client-secret-storage)

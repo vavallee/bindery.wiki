@@ -16,7 +16,7 @@ There are three modes, set per-install under **Settings → Calibre**:
 
 ### Requirements
 
-- The `calibredb` binary must be reachable in `$PATH` inside the Bindery process. In the distroless container this means mounting a sidecar image or switching to a Calibre-bundled Bindery image (none published; build your own with a multi-stage Dockerfile, or run Bindery on bare metal alongside Calibre).
+- The `calibredb` binary must be reachable inside the Bindery process, on `$PATH` or at the **Binary path** setting. In the distroless container this means mounting a sidecar image or switching to a Calibre-bundled Bindery image (none published; build your own with a multi-stage Dockerfile, or run Bindery on bare metal alongside Calibre).
 - The Calibre library directory (the one containing `metadata.db`) must be writable by the Bindery UID (65532 in the default image).
 
 ### Settings
@@ -25,6 +25,7 @@ There are three modes, set per-install under **Settings → Calibre**:
 |------------------------|------------------------------------------------------------------------------------|
 | `calibre.mode`         | `calibredb`                                                                        |
 | `calibre.library_path` | Path to the Calibre library root (the dir with `metadata.db`)                      |
+| `calibre.binary_path`  | Optional path to `calibredb`. Blank looks it up on `PATH`                          |
 
 ### Failure behaviour
 
@@ -122,6 +123,8 @@ In Bindery: **Settings → Calibre**:
 | **Plugin URL** | `http://calibre.<namespace>.svc.cluster.local:8099` |
 | **Plugin API key** | The key you set in Step 2, pasted here |
 
+Since v1.54.0, Plugin URL, API key and Push path remap share one **Save** button. Saving a new URL removes the stored key, so enter the key again.
+
 Click **Test connection** — it calls `GET /v1/health` and returns the plugin version and Calibre version on success.
 
 ### Plugin mode failure behaviour
@@ -139,11 +142,11 @@ See [docs/Calibre-Integration-Wiki.md](https://github.com/vavallee/bindery/blob/
 
 ## Library import
 
-If you already have a Calibre library and want Bindery to adopt it, point Bindery at the library via **Settings → Calibre → Library import**, then **Import library**. Bindery will:
+If you already have a Calibre library and want Bindery to adopt it, set **Library path** under **Settings → Calibre**, switch on **Library import**, then click **Import library**. Bindery will:
 
 1. Read Calibre's `metadata.db`.
-2. For each book, resolve the author + title against Bindery's metadata providers (OpenLibrary / Google Books / Hardcover).
-3. Create matching author and book rows, linking to the original file path.
+2. Match each author and book against what is already in Bindery, using Calibre's own metadata.
+3. Create the missing author, book and edition rows, linking to the original file path.
 4. Record the Calibre book id so future updates stay in sync.
 
 This is a **one-way** import. Changes to metadata in Calibre after the import are not synced back to Bindery.
@@ -167,7 +170,7 @@ If CWA, Calibre, or Audiobookshelf also write into a library that Bindery scans,
 
 Current workaround:
 
-1. Set **Import Mode** to **External** under **Settings → General → File Naming**. In External mode Bindery grabs the download but does **not** place the file — your external tool (CWA/Calibre/ABS) files it, and Bindery reconciles it on the next library scan instead of creating its own copy.
+1. Set **Import Mode** to **External** under **Settings → File Naming**. In External mode Bindery grabs the download but does **not** place the file — your external tool (CWA/Calibre/ABS) files it, and Bindery reconciles it on the next library scan instead of creating its own copy.
 2. Point the ingest destination at the **CWA watch folder**, not Bindery's own scan root, so the imported file lands where the external tool manages it rather than where Bindery re-scans it.
 
 > [!NOTE]

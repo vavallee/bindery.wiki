@@ -116,7 +116,7 @@ curl -X PUT http://bindery:8787/api/v1/auth/oidc/providers \
 
 ### Remove the broken provider
 
-Delete its entry from `providers.json` and `PUT` the rest back as above. Only use **Remove** under **Settings → General → Security → SSO / OIDC Providers** when it is your only provider: the form currently sends every other provider back with its issuer, client ID, scopes and `allowed_groups` blank.
+Delete its entry from `providers.json` and `PUT` the rest back as above, or use **Remove** under **Settings → General → Security → SSO / OIDC Providers**. To change a provider instead of removing it, use **Edit** there.
 
 Removing a provider does not delete the user accounts that were provisioned through it. Those accounts remain in the database — users can still log in via local password if they have one set, or via a different OIDC provider if one is configured.
 

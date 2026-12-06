@@ -72,7 +72,7 @@ The user logs in with the new password, then changes it under **Settings → Gen
 Delete the user row(s) in the SQLite DB to re-trigger the first-run setup wizard, which lets you set a fresh username + password through the UI:
 
 ```bash
-# Delete a single user by username...
+# Delete a single user by username (the wizard appears only if no user is left)...
 sqlite3 /config/bindery.db "DELETE FROM users WHERE username='<your-username>';"
 
 # ...or, if you're fully locked out, clear the table to force the setup wizard

@@ -22,7 +22,7 @@ The root feed links everything else — point your reader at `/opds/` and let it
 
 ### Cover images
 
-Cover links in the feed point at `/opds/images` rather than at the metadata provider that supplied the cover, so your reader fetches every cover from your own instance. Bindery downloads each one once, caches it under `<dataDir>/image-cache/` for 30 days, and serves it from there. It is the same handler and the same cache the web UI uses through `/api/v1/images`, mounted a second time under `/opds` because that route wants a session cookie or the API key, while reading apps authenticate with HTTP Basic.
+Cover links in the feed point at `/opds/images` rather than at the metadata provider that supplied the cover, so your reader fetches every cover from your own instance. Bindery downloads each one once, caches it under `<dataDir>/image-cache/` for 30 days (up to `BINDERY_IMAGE_CACHE_MAX_MB`, default 2048), and serves it from there. It is the same handler and the same cache the web UI uses through `/api/v1/images`, mounted a second time under `/opds` because that route wants a session cookie or the API key, while reading apps authenticate with HTTP Basic.
 
 Before v1.31.0 the feed handed out the provider's own URL, so every reader hot-linked their CDN directly. If you run Bindery as part of anything commercial, this is also what Hardcover's API rules require — see [third-party-data.md](https://github.com/vavallee/bindery/blob/main/docs/third-party-data.md).
 
@@ -30,9 +30,9 @@ Before v1.31.0 the feed handed out the provider's own URL, so every reader hot-l
 
 The `/opds/*` subtree uses a dedicated auth middleware that honours **all** of the following, in order:
 
-1. `auth.mode = disabled`: everyone in.
+1. `auth.mode = disabled`: everyone in, as long as the host name is accepted (`BINDERY_ALLOWED_HOSTS`).
 2. `X-Api-Key` header or `?apikey=...` query parameter: allowed when the value matches the configured API key.
-3. `auth.mode = local-only` + RFC1918/loopback client IP: allowed without credentials.
+3. `auth.mode = local-only` + RFC1918/loopback client IP: allowed without credentials, with the same host name check.
 4. Signed session cookie (set by logging into the web UI from the same browser) — allowed.
 5. HTTP Basic Auth with a Bindery username + password — allowed.
 6. Otherwise: `401 Unauthorized` with `WWW-Authenticate: Basic realm="Bindery OPDS"`. Clients then retry with credentials.

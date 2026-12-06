@@ -113,7 +113,7 @@ The fix is on the host side: mount a single volume that contains both the downlo
 
 A manual **Sync now** used to run inside the web request, so the server's 60 second request timeout cut it off: on a large shelf roughly a third of the books imported and the rest were lost to `context deadline exceeded`, silently. Since v1.31.0 the sync is a background job, the button answers immediately, and the import list row reports progress and result. One sync runs at a time.
 
-The automatic cadence is no longer hardcoded to 24 hours either — **Settings → General → Hardcover list sync interval** takes anything from 1 hour to 7 days, and applies on the next restart.
+The automatic cadence is no longer hardcoded to 24 hours either — **Settings → Schedules → Hardcover list sync interval** takes anything from 1 hour to 7 days, and applies on the next restart.
 
 ### Download client test fails with "connection refused"
 
@@ -142,7 +142,7 @@ The library scanner matches files to books using a fuzzy title + author heuristi
 - The file is in a directory not under any configured root folder.
 - The author's root folder path hasn't been set.
 
-After fixing any of the above, open the **Import** page and click **Scan now** (or Settings → General → Library → **Scan Library**).
+After fixing any of the above, open the **Import** page and click **Scan now** (or Settings → Storage → Library → **Scan Library**).
 
 Every file that misses is listed in the **Unmatched files** table after the scan, and since v1.31.0 each row carries the reason it missed rather than one blanket suggestion: the parsed author is not in your library (fix the file's tags or its folder name), the author matched but has no book waiting for a file (populate that author's catalogue and refresh), no title matched, or no title could be read from the file at all.
 
@@ -239,11 +239,11 @@ This cannot happen by design — Bindery's mapping key is the composite `(oidc_i
 
 ### OIDC client secret is visible to anyone with database read access
 
-Client secrets are stored as plaintext in the `settings` table — the same posture as indexer API keys and download-client passwords. This is a known limitation. Protect `bindery.db` with `chmod 600`, restrict `kubectl exec` / `docker exec` access, and treat database backup files as sensitive. An env-var secret-ref pattern (reading secrets from environment variables instead of storing them in the DB) is planned for a future release.
+Client secrets are stored as plaintext in the `settings` table — the same posture as indexer API keys and download-client passwords. Protect `bindery.db` with `chmod 600`, restrict `kubectl exec` / `docker exec` access, and treat database backup files as sensitive. Since v1.53.1 you can keep a provider's secret out of the database with `BINDERY_OIDC_<ID>_CLIENT_SECRET`, with `BINDERY_OIDC_<ID>_ISSUER` set next to it: see [docs/auth-oidc.md](../blob/main/docs/auth-oidc.md#client-secret-from-the-environment). A secret saved before you set the variable stays in the database until you delete and add the provider again.
 
 ### OIDC login button does not appear on login page
 
-The provider is not configured or not saved. Check **Settings → General → Security → SSO / OIDC Providers**. Confirm the provider has `issuer`, `client_id`, and `client_secret` set.
+The provider is not configured or not saved. Check **Settings → General → Security → SSO / OIDC Providers**. Confirm the provider has `issuer`, `client_id`, and a client secret (saved, or supplied by the environment). Since v1.54.0 a provider whose discovery failed is listed on the login page as temporarily unavailable with a **Try again** button, and Bindery retries in the background.
 
 ### `issuer mismatch` in token validation
 

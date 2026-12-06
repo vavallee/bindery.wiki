@@ -24,7 +24,7 @@ All notifications POST a JSON body. Every payload carries `eventType`, `title` (
 { "eventType": "grabbed", "title": "Release Grabbed", "message": "…" }
 ```
 
-Per-event payloads include the relevant book / release context. A `grabbed` event, for example, also includes the book title, author, release title, and indexer name. The easiest way to see the exact shape for your version is to create a notification pointing at a request-bin (`https://webhook.site/`) and fire the **Test** button in the UI.
+Per-event payloads include the relevant book / release context. An automatic `grabbed` event, for example, also carries `item` (the release title), `size` and `author`; a manual grab carries `item` and `size`. The easiest way to see the exact shape for your version is to create a notification pointing at a request-bin (`https://webhook.site/`) and fire the **Test** button in the UI.
 
 The request always uses:
 
@@ -33,7 +33,7 @@ The request always uses:
 - HTTP method — configurable per notification (defaults to `POST`)
 - Any headers you add as the `Headers` JSON object (e.g. `{"Authorization":"Bearer xyz"}`)
 
-Responses in the `2xx` range are treated as success. Anything else is logged as a failed webhook but does not retry — integrations that require at-least-once delivery should queue on their own end.
+Responses in the `2xx` range are treated as success. Up to v1.54.1, anything else is logged as a failed webhook and is not retried. Releases after v1.54.1 send in the background and retry a failed send over about seven hours, with a delivery log under Settings → Notifications; see [docs/API.md](https://github.com/vavallee/bindery/blob/main/docs/API.md) for the limits.
 
 ## Recipes
 
@@ -112,7 +112,8 @@ curl -H "X-Api-Key: $KEY" -H "Content-Type: application/json" \
   -d '{
     "name": "ntfy-books",
     "type": "webhook",
-    "url": "https://ntfy.sh/my-books-topic",
+    "url": "https://ntfy.sh",
+    "topic": "my-books-topic",
     "method": "POST",
     "headers": "{\"Title\":\"Bindery\",\"Tags\":\"books\"}",
     "onGrab": true,

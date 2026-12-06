@@ -183,7 +183,7 @@ Bindery env: `BINDERY_PROXY_AUTH_HEADER=Remote-User`, `BINDERY_TRUSTED_PROXY=<ng
 | Bindery refuses to start: `proxy auth mode is active but BINDERY_TRUSTED_PROXY is empty` | Env var not set | Add `BINDERY_TRUSTED_PROXY` with the Traefik/nginx IP or Docker bridge CIDR |
 | Redirected to Authelia login, but after login you get Bindery `401 Unauthorized` | Traefik container IP not in `BINDERY_TRUSTED_PROXY` | The log shows `proxy auth: identity header from untrusted source, rejecting` with the `peer` address; update the CIDR to include it |
 | Redirected to Authelia login, after login you get Bindery `401 Unauthorized` | `authResponseHeaders` missing `Remote-User` in middleware definition | Verify the Traefik middleware has `authResponseHeaders: [Remote-User, ...]` and Authelia is setting that header on success |
-| Login page still shows password form | Auth mode not set to `proxy` | Run `GET /api/v1/auth/status` and confirm `"mode": "proxy"`; set it via Settings or the API |
+| Login page still shows password form | Auth mode not set to `proxy` | Run `GET /api/v1/auth/status` and confirm `"mode": "proxy"`; set it through the API (Settings has no Proxy option) |
 | New Bindery user created every time you rename your Authelia account | `Remote-User` maps to a mutable username | See [docs/auth-proxy.md — Header choice](https://github.com/vavallee/bindery/blob/main/docs/auth-proxy.md#header-choice-stability-matters) |
 | OPDS / API scripts get 401 after enabling proxy mode | Clients don't go through Authelia | Exempt `/opds/*` and `/api/*` from Authelia's forwardauth in your access-control rules; those paths use `X-Api-Key` directly |
 

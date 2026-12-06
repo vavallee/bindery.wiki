@@ -2,7 +2,7 @@
 
 Delay profiles are a hold-off timer: when a release matches your search criteria, Bindery can wait N minutes before grabbing it. The idea — borrowed from Sonarr — is to give the preferred protocol (usually Usenet) a head start, or to let a better-scoring release show up on a slower indexer before committing to the first one that matches.
 
-## Status in v1.49
+## Status
 
 > Automatic searches honour the delay: a release still inside its delay is parked under Pending on the Queue page and grabbed on a later sweep. Interactive search ignores it. Only the profile with the lowest `order` applies, and `preferredProtocol` is stored but not used yet. There is no settings screen; manage profiles through the API below.
 
@@ -44,4 +44,3 @@ curl -H "X-Api-Key: $KEY" -H "Content-Type: application/json" \
 ## See also
 
 - [Quality profiles](Quality-profiles) — format preference order (EPUB / MOBI / AZW3 / PDF) and cutoff rules. This is the piece that IS enforced today.
-- [Custom formats](Custom-formats): release-title scoring (RETAIL tags). Still stored only, not applied to ranking.

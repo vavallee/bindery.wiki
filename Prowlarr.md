@@ -42,7 +42,7 @@ Identical flow, except:
 
 1. In Bindery choose **Settings → Indexers → Add → Torznab**.
 2. The URL path uses the same `http://prowlarr.local:9696/<indexer-id>` form.
-3. Pair it with a **Torznab-capable download client** (qBittorrent, Deluge, Transmission) — Bindery grabs the `.torrent`, hands it to the client, and the client does the actual transfer.
+3. Pair it with a **Torznab-capable download client** (qBittorrent, Deluge, Transmission, rTorrent) — Bindery grabs the `.torrent`, hands it to the client, and the client does the actual transfer.
 
 ---
 
@@ -55,6 +55,6 @@ Identical flow, except:
 
 ---
 
-## Why no native Prowlarr type?
+## Native sync or manual entries?
 
-Prowlarr's value is aggregating indexer credentials and rewriting queries in a single place. Bindery consuming that aggregated feed via Newznab/Torznab is exactly the interface Prowlarr was designed to expose. A dedicated "Prowlarr" type in Bindery would add a second code path with no new functionality; it would also tie Bindery to Prowlarr's specific API quirks instead of the stable Newznab/Torznab spec that Jackett and other aggregators also speak.
+**Settings → Indexers → Add Prowlarr** keeps Bindery's indexer list in step with Prowlarr: **Sync now** (and optionally **Sync on startup**) adds, updates and removes the synced indexers. Add a single endpoint by hand, as above, when you only want some of them.

@@ -132,8 +132,8 @@ As you type a name, Bindery queries your primary metadata provider (OpenLibrary 
 
 | Option | Default | What it does |
 |--------|---------|--------------|
-| Monitor | On | Track all this author's works; newly-released books automatically become wanted |
-| Search on add | On | Fire an immediate indexer search for wanted books. Uncheck when bulk-adding many authors. |
+| Monitor mode (under **Monitoring**) | All books | Which of the author's books become wanted |
+| Auto-grab books on add | On (your last choice is remembered) | Fire an immediate indexer search for wanted books. Uncheck when bulk-adding many authors. |
 | Quality profile | Default | Format preference order (EPUB / MOBI / AZW3 / PDF) and cutoff rules |
 | Metadata profile | Default | Language filter, popularity threshold, ISBN presence requirement |
 
@@ -145,7 +145,7 @@ Click **Add Author**. Bindery fetches all their works from your primary metadata
 
 Click **Wanted** in the navigation. Books that are monitored and have no file yet appear here.
 
-When you added the author with **Search on add** enabled, Bindery immediately fired searches for any wanted books. If any results are in a format ticked in your quality profile and no delay profile is holding them, they'll already be in the queue.
+When you added the author with **Auto-grab books on add** enabled, Bindery immediately fired searches for any wanted books. If any results are in a format ticked in your quality profile and no delay profile is holding them, they'll already be in the queue.
 
 **Manual search:** Click the search icon on any row to open the interactive search for that book. Results are ranked by format quality, release tags (RETAIL / UNABRIDGED), year match, grab count, and size. Click **Grab** on the result you want. The button shows a spinner while the request is in flight and a ✓ on success.
 
@@ -170,7 +170,6 @@ If anything goes wrong, the failure surfaces in **History** with the error detai
 |-------|-------|
 | Set up format preferences and cutoffs | [Quality profiles](Quality-profiles) |
 | Hold off grabbing for N minutes to let better releases appear | [Delay profiles](Delay-profiles) |
-| Score custom release tags (freeleech, RETAIL, etc.) | [Custom formats](Custom-formats) |
 | Send grab/import events to ntfy, Slack, Discord, or Home Assistant | [Notifications](Notifications) |
 | Put Bindery behind a reverse proxy with optional SSO | [Reverse proxy & SSO](Reverse-proxy-and-SSO) |
 | Import your Readarr library | [Migrating from Readarr](Migrating-from-Readarr) |

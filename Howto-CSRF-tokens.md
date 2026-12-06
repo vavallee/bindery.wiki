@@ -96,7 +96,7 @@ Option A is simpler and recommended for automation. The API key is under **Setti
 |---------|-------|-----|
 | `403 Forbidden` on mutations that worked before v1.0 | Script uses session-cookie auth but doesn't send `X-CSRF-Token` | Switch to `X-Api-Key`, or add the CSRF preflight (see above) |
 | `403` even with `X-CSRF-Token` present | Token was fetched with a different session cookie than the one used on the mutation | Fetch the token and make the mutation with the same `bindery_session` cookie value |
-| `401 Unauthorized` on `GET /api/v1/auth/csrf` | Session cookie is expired or invalid | Log in again to get a fresh session cookie |
+| `401 Unauthorized` on the mutation, although the token fetch worked | The session cookie is expired or invalid; the token endpoint does not check it | Log in again to get a fresh session cookie |
 | `X-Requested-With: XMLHttpRequest` stopped working | The header must now be `bindery-ui`, and a CSRF token is required as well | Switch to `X-Api-Key` or use the CSRF token flow |
 
 See also: [docs/multi-user.md — CSRF tokens](https://github.com/vavallee/bindery/blob/main/docs/multi-user.md#csrf-tokens) | [Troubleshooting](Troubleshooting)

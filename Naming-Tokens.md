@@ -1,6 +1,6 @@
 # Naming tokens
 
-Bindery renames imported files using a template configured under **Settings → General → File Naming**. The template is expanded with tokens from the book and author records at import time.
+Bindery renames imported files using a template configured under **Settings → File Naming**. The template is expanded with tokens from the book and author records at import time.
 
 ## Defaults
 
@@ -66,7 +66,7 @@ Empty tokens (e.g. `{Series}` for a book not in a series) result in an empty pat
 
 ## Library scanning
 
-During **Settings → General → Library → Scan Library**, Bindery matches files to book records using a four-tier strategy:
+During **Settings → Storage → Library → Scan Library**, Bindery matches files to book records using a four-tier strategy:
 
 1. **ASIN** — the 10-character `B0XXXXXXXX` pattern in the filename is looked up against stored ASINs.
 2. **Title + author** — parsed from the filename using the separator patterns (`Title - Author`, `Title by Author`).

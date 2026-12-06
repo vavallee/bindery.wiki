@@ -55,7 +55,7 @@ One Bindery indexer per Jackett-managed tracker. This gets repetitive fast; most
 
 ## Download clients
 
-Bindery supports SABnzbd, NZBGet, qBittorrent, Transmission, Deluge and rTorrent. All six clients expose a **Use SSL** toggle (for HTTPS) and a **URL Base** field (for reverse-proxy subpaths). Both are configured under **Settings → Download Clients → Edit**.
+Bindery supports SABnzbd, NZBGet, qBittorrent, Transmission, Deluge and rTorrent, plus slskd for Soulseek since v1.53.0 (opt in, see [docs/DEPLOYMENT.md](https://github.com/vavallee/bindery/blob/main/docs/DEPLOYMENT.md)). The six Usenet and torrent clients expose a **Use SSL** toggle (for HTTPS) and a **URL Base** field (for reverse-proxy subpaths). Both are configured under **Settings → Download Clients → Edit**.
 
 ### Reverse-proxy subpaths (URL Base)
 
@@ -90,7 +90,7 @@ volumes:
   - ./downloads:/downloads   # mounted in both bindery and sabnzbd
 ```
 
-Then set the SABnzbd `books` category folder to `/downloads/books` and the Bindery root folder to `/downloads/books` (or wherever you want the renamed files to land).
+Then set the SABnzbd `books` category folder to `/downloads/books` and the Bindery root folder to where you want the renamed files to land, such as `/books`, outside the download folder.
 
 ### qBittorrent
 
@@ -211,7 +211,7 @@ See [Security](Security) for the full SSRF policy matrix.
 | `401 Unauthorized` on test             | API key wrong or disabled                                    | Regenerate on the indexer site, paste into Bindery            |
 | `404` on test                          | The path is wrong                                            | Bindery adds `/api` when it is missing, so a URL with or without it works; check the rest of the path |
 | `category not supported`               | Indexer doesn't publish `7020`/`3030`                        | Check the `caps` XML; remove the unsupported category         |
-| `url not allowed: points to metadata endpoint` | You pasted `169.254.169.254` or `metadata.google.internal` by accident | Use the real indexer URL                                      |
+| `url not allowed: points to cloud metadata endpoint` | You pasted `169.254.169.254` or `metadata.google.internal` by accident | Use the real indexer URL                                      |
 | `connection refused`                   | Indexer container isn't up, or the docker network is wrong   | `docker compose ps`; check `docker network inspect`           |
 
 ## See also
