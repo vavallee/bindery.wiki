@@ -263,7 +263,15 @@ Bindery must be able to reach `<issuer>/.well-known/openid-configuration` from i
 
 ### Migration fails at startup: `025_multiuser.sql pre-flight: table ... has N row(s) but users table is empty`
 
-The database holds library data but no user account, so there is no user 1 to own it. Boot the previous version, complete first-run setup, then upgrade.
+The database holds library data but no user account. Releases up to v1.54.1 refuse to start on it. Releases after v1.54.1 upgrade it.
+
+### A very old library with no user account upgrades with no owner
+
+This applies from the release after v1.54.1. If your database is from v0.5.2 or older, or you never created an account, your books and authors have no owner after the upgrade. Bindery treats them as shared:
+
+- Every account sees them, including accounts you add later.
+- With `BINDERY_ENFORCE_TENANCY` on, a `user` can see them but only an admin can change them. With it off (the default) nothing changes.
+- First run setup creates your admin account as usual. It does not take ownership of the existing books, which is different from an upgrade where an account already existed.
 
 ### Migration fails mid-run and Bindery exits
 
